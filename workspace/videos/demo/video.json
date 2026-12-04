@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "id": "demo",
+  "title": "Laisser en vu",
+  "format": "facecam",
+  "language": "fr",
+  "mascot": "nova",
+  "angle": "Le « vu » sans réponse blesse plus que le silence : tout le monde l'a vécu, tout le monde a un avis.",
+  "hook": { "text": "Laisser en « vu », c'est pire que ne pas répondre ?", "until": 2.8 },
+  "background": { "kind": "room", "preset": "bedroom", "time": "evening" },
+  "lines": [
+    {
+      "id": "l1",
+      "text": "Laisser quelqu'un en vu, c'est pire que ne pas répondre du tout.",
+      "emotion": "determined",
+      "gesture": "point-camera",
+      "shot": "close",
+      "emphasis": ["pire"]
+    },
+    { "id": "l2", "text": "Non, attends. Réfléchis deux secondes.", "emotion": "skeptical", "gesture": "stop", "shot": "medium" },
+    {
+      "id": "l3",
+      "text": "Quand tu ne réponds pas, l'autre se dit : il n'a pas encore vu.",
+      "emotion": "thinking",
+      "gesture": "thinking",
+      "overlay": { "kind": "chat", "title": "Léa", "messages": [{ "from": "them", "text": "Tu viens ce soir ?" }] }
+    },
+    {
+      "id": "l4",
+      "text": "Mais le petit « vu »… lui, il dit : j'ai lu, et j'ai décidé de t'ignorer.",
+      "emotion": "shocked",
+      "effects": ["exclaim"],
+      "emphasis": ["ignorer"],
+      "overlay": { "kind": "card", "text": "Vu ✓✓ 21:42", "tone": "dark" }
+    },
+    {
+      "id": "l5",
+      "text": "Et le pire ? On le fait tous.",
+      "emotion": "cringe",
+      "gesture": "facepalm",
+      "effects": ["sweat"],
+      "emojis": [{ "at": "tous", "emoji": "😬" }]
+    },
+    {
+      "id": "l6",
+      "text": "Trois raisons. On lit trop vite, on veut bien répondre, et après on oublie.",
+      "gesture": "count",
+      "overlay": {
+        "kind": "list",
+        "title": "Pourquoi on laisse en vu",
+        "items": [
+          { "text": "On lit trop vite", "mark": "number", "at": "lit" },
+          { "text": "On veut bien répondre", "mark": "number", "at": "veut" },
+          { "text": "Et on oublie", "mark": "number", "at": "oublie" }
+        ]
+      }
+    },
+    {
+      "id": "l7",
+      "text": "La prochaine fois, réponds juste : je te réponds ce soir.",
+      "emotion": "happy",
+      "gesture": "thumbs-up",
+      "overlay": { "kind": "card", "text": "« Je te réponds ce soir »", "tone": "brand" }
+    },
+    {
+      "id": "l8",
+      "text": "Alors, team vu, ou team je réponds tout de suite ?",
+      "emotion": "smug",
+      "gesture": "shrug",
+      "overlay": {
+        "kind": "versus",
+        "left": { "title": "Team vu", "items": ["Je lis", "J'y pense", "J'oublie"] },
+        "right": { "title": "Team réponse", "items": ["Je lis", "Je réponds", "C'est fait"] }
+      }
+    },
+    {
+      "id": "l9",
+      "text": "Dis-le en commentaire. Je lis tout… et je réponds.",
+      "emotion": "wink",
+      "gesture": "point-up",
+      "emojis": [{ "at": "commentaire", "emoji": "💬" }],
+      "overlay": { "kind": "cta", "appName": "Nova", "text": "Démo du moteur vidéo" }
+    }
+  ],
+  "publish": {
+    "caption": "Team « vu » ou team réponse immédiate ? Dis-le en commentaire 👀",
+    "hashtags": ["#vu", "#message", "#debat"],
+    "pinnedComment": "Team vu ou team réponse ? Je compte 👇"
+  },
+  "status": "draft"
+}

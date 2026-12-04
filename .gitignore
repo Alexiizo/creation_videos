@@ -1,20 +1,20 @@
-.env
+# Dependencies and builds
 node_modules/
-__pycache__/
-*.pyc
 dist/
-videos/*/rendu/
-videos/*/apercu/
-videos/*/.studio/
-videos/*/.atelier/
-videos/*/voix_plans/*.mp3
-videos/*/voix*.mp3
-videos/*/*_voix*.txt
+coverage/
+*.log
 .DS_Store
-bancs/
-videos/*/livrables.txt
-videos/.corbeille/
-videos/.atelier/
-exemple/apercu/
-exemple/rendu/
-exemple/.studio/
+
+# Secrets: never in git (the template .env.example is)
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Atelier state, apps (own repositories), personal data, voices and renders
+workspace/.atelier/
+workspace/projects/*/app/
+workspace/projects/*/outreach/
+workspace/videos/*/voice/
+workspace/videos/*/render/
+workspace/mascots/*.sheet-*.png

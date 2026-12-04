@@ -1,11 +1,22 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/session-hook.mjs\" start 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/vf.py\" session --court 2>/dev/null || true",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/session-hook.mjs\" 2>/dev/null || true",
             "timeout": 10
           }
         ]

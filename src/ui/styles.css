@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+/* The Atelier's design tokens: every color, font and radius of the interface comes from here. */
+@theme {
+  /* Inter with its optical-size axis (served locally): text shapes at small sizes, display shapes for titles, the
+     same on every machine. The video frames use their own fonts (src/engine/fonts.ts). */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-brand-50: #f2f0ff;
+  --color-brand-100: #e5e1ff;
+  --color-brand-200: #cbc3ff;
+  --color-brand-500: #6d5dfc;
+  --color-brand-600: #5b49ef;
+  --color-brand-700: #4a37d1;
+
+  --color-ink: #1e1a2b;
+  --color-ink-soft: #3a3448;
+  --color-muted: #6b6577;
+  --color-paper: #f6f4f0;
+  --color-card: #ffffff;
+  --color-line: #e6e1d8;
+  --color-line-strong: #d3ccc0;
+
+  --color-ok: #1d7f46;
+  --color-ok-soft: #e3f4e9;
+  --color-warn: #9a5b00;
+  --color-warn-soft: #fff1d6;
+  --color-danger: #b42d2d;
+  --color-danger-soft: #fde7e7;
+  --color-note: #fff7d1;
+
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(30 26 43 / 0.06), 0 4px 16px rgb(30 26 43 / 0.05);
+  --shadow-pop: 0 10px 40px rgb(30 26 43 / 0.18);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-paper text-ink antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-card)];
+  }
+  .field {
+    @apply w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-muted;
+  }
+  .prose-atelier {
+    @apply max-w-none text-[15px] leading-relaxed text-ink-soft;
+  }
+  .prose-atelier h1 {
+    @apply mb-4 text-3xl font-black text-ink;
+  }
+  .prose-atelier h2 {
+    @apply mt-8 mb-3 text-xl font-extrabold text-ink;
+  }
+  .prose-atelier h3 {
+    @apply mt-6 mb-2 text-lg font-bold text-ink;
+  }
+  .prose-atelier p,
+  .prose-atelier ul,
+  .prose-atelier ol {
+    @apply my-3;
+  }
+  .prose-atelier ul {
+    @apply list-disc pl-6;
+  }
+  .prose-atelier ol {
+    @apply list-decimal pl-6;
+  }
+  .prose-atelier li {
+    @apply my-1;
+  }
+  .prose-atelier code {
+    @apply rounded bg-paper px-1 py-0.5 text-[13px];
+  }
+  .prose-atelier pre {
+    @apply overflow-x-auto rounded-lg bg-ink p-4 text-sm text-white;
+  }
+  .prose-atelier pre code {
+    @apply bg-transparent p-0 text-white;
+  }
+  .prose-atelier blockquote {
+    @apply border-l-4 border-brand-200 pl-4 text-muted;
+  }
+  .prose-atelier table {
+    @apply my-4 w-full border-collapse text-sm;
+  }
+  .prose-atelier th,
+  .prose-atelier td {
+    @apply border border-line px-3 py-2 text-left align-top;
+  }
+  .prose-atelier th {
+    @apply bg-paper font-semibold text-ink;
+  }
+  .prose-atelier a {
+    @apply text-brand-600 underline underline-offset-2;
+  }
+}
