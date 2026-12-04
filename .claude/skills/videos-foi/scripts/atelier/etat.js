@@ -5,7 +5,9 @@ import { avis, confirmer, ecritEnCours } from './ui.js';
 
 const ATTENTE = 450, SURVEILLANCE = 1500, VERIFIER_APRES = 1200, PAS_MAX = 120;      // ms ; nombre de pas d'annulation
 const FAIT = 'Enregistré', A_FAIRE = 'À enregistrer';
-const VIDE = { nom: null, film: null, resolu: null, resume: null, version: null, v_resolu: null, t: 0, points: [], score: null, bilan: '', erreur: null, enregistre: FAIT, alertes_image: [] };
+// claude : le numéro de la demande que Claude fait en ce moment sur cette vidéo (la vidéo ne se modifie alors pas à la main)
+const VIDE = { nom: null, film: null, resolu: null, resume: null, version: null, v_resolu: null, t: 0, points: [], score: null, bilan: '', erreur: null, enregistre: FAIT, alertes_image: [], claude: null, claudeVu: null };
+export const PENDANT_CLAUDE = "Claude travaille sur cette vidéo : attends qu'il ait fini, ou arrête-le";
 export const E = Object.assign({ selection: { genre: 'plan', plan: 0 }, passe: [], futur: [] }, VIDE);
 const ecoute = {};
 export const quand = (evt, fn) => { (ecoute[evt] ||= new Set()).add(fn); return () => ecoute[evt].delete(fn); };
@@ -40,7 +42,18 @@ export const total = () => (E.resolu?.plans || []).reduce((m, p) => Math.max(m, 
 export const planA = (t) => Math.max(0, (E.resolu?.plans || []).findIndex(p => t >= p.debut && t < p.debut + p.duree));
 
 // ------------------------------------------------------------------ modifier, annuler, refaire
+// pendant que Claude travaille, un geste ne s'applique pas (il serait écrasé) : on le dit, et tout ce qui a bougé se remet
+// (le champ où l'on écrivait reprend sa vraie valeur, le personnage qu'on traînait revient à sa place)
+function pendantClaude() {
+  if (!E.claude) return false;
+  avis(PENDANT_CLAUDE);
+  document.activeElement?.blur();
+  dire('film');
+  dire('resolu');
+  return true;
+}
 export function modifier(quoi, fn) {
+  if (pendantClaude()) return;
   const avant = JSON.stringify(E.film), sel = copie(E.selection);
   fn(E.film);
   if (JSON.stringify(E.film) === avant) return;
@@ -48,6 +61,7 @@ export function modifier(quoi, fn) {
   if (E.passe.length > PAS_MAX) E.passe.shift();
   E.futur = [];
   change();
+  dire('action', quoi);
 }
 function change() {
   E.enregistre = A_FAIRE;
@@ -56,6 +70,7 @@ function change() {
   minuterie = setTimeout(enregistrer, ATTENTE);
 }
 function saute(de, vers, mot) {
+  if (pendantClaude()) return;
   const pas = de.pop();
   if (!pas) return;
   vers.push({ quoi: pas.quoi, film: JSON.stringify(E.film), sel: copie(E.selection) });
@@ -63,6 +78,7 @@ function saute(de, vers, mot) {
   E.selection = pas.sel;
   change();
   dire('selection');
+  dire('action', `${mot.toLowerCase()} : ${pas.quoi}`);
   avis(`${mot} : ${pas.quoi}`);
 }
 export const annuler = () => saute(E.passe, E.futur, 'Annulé');
@@ -117,16 +133,27 @@ async function comparer() {
   if (v.json !== E.version) {
     const d = await lire(`video/${nom}`);
     if (!stable()) return;
-    E.passe.push({ quoi: 'la modification faite ailleurs', film: JSON.stringify(E.film), sel: copie(E.selection) });
+    // tout ce que fait Claude pour une demande s'annule d'un coup (un seul pas, pris avant sa première retouche)
+    if (!E.claude || E.claudeVu !== E.claude) E.passe.push({ quoi: E.claude ? 'ce que Claude a fait' : 'la modification faite ailleurs', film: JSON.stringify(E.film), sel: copie(E.selection) });
+    E.claudeVu = E.claude;
     await remplacer(d);
-    avis('La vidéo a été modifiée ailleurs : elle est à jour');
+    if (!E.claude) avis('La vidéo a été modifiée ailleurs : elle est à jour');
   } else if (v.resolu !== E.v_resolu) { await resoudre(); await rafraichirResume(); }
 }
+// Claude a fini : sa dernière retouche arrive tout de suite (et compte encore dans son pas d'annulation)
+export async function rattraper() {
+  if (!E.nom || E.enregistre !== FAIT) return;
+  try { await comparer(); } catch { /* l'atelier s'est fermé : la prochaine surveillance le dira */ }
+}
 export async function rafraichirResume() {
-  const nom = E.nom, r = await lire(`video/${nom}/resume`);
-  if (nom === E.nom) { E.resume = r; dire('etat'); }
+  const nom = E.nom;
+  if (!nom) return;
+  let r;
+  try { r = await lire(`video/${nom}/resume`); } catch (e) { if (nom !== E.nom) return; throw e; }
+  if (nom === E.nom) { E.resume = r; dire('etat'); dire('resume'); }
 }
 export async function revenir(fichier) {
+  if (pendantClaude()) return;
   await enregistrer();
   const avant = JSON.stringify(E.film), d = await envoyer(`video/${E.nom}/revenir`, { fichier });
   E.passe.push({ quoi: "le retour à une version d'avant", film: avant, sel: copie(E.selection) });
@@ -138,7 +165,8 @@ function verifierBientot(attente = VERIFIER_APRES) { clearTimeout(attenteVerif);
 export async function verifier() {
   const nom = E.nom;
   if (!nom) return;
-  const r = await lire(`video/${nom}/verifier`);
+  let r;
+  try { r = await lire(`video/${nom}/verifier`); } catch (e) { if (nom !== E.nom) return; throw e; }      // (on l'a quittée entre-temps, peut-être mise à la corbeille : rien à dire)
   if (nom !== E.nom) return;
   Object.assign(E, { points: r.points, score: r.score, bilan: r.bilan });
   dire('points');

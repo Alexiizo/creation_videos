@@ -1,36 +1,60 @@
 // La scène : le moteur du rendu dans un cadre, mis à l'échelle ; lecture avec le son ; à l'arrêt, on prend un personnage ou un objet
 // à la souris et on le déplace dans le monde (la perspective suit toute seule).
 import { E, quand, dire, modifier, choisir, total, planA } from './etat.js';
-import { brancher, nomme, joli } from './catalogue.js';
+import { brancher, nomme, nomPersonnage } from './catalogue.js';
 import { h, icone, bouton } from './ui.js';
 
 const VITESSES = [1, .5, .25], MARGE = 20, BOUGE = 3;          // px avant qu'un clic devienne un déplacement
-const S = { cadre: null, calque: null, boite: null, W: null, K: 1, joue: false, boucle: false, vitesse: 1, muet: false, reperes: true, dernier: 0, aDessiner: true, vise: null, anime: false, audio: null, versionSon: null };
+// pointage : on montre un endroit à Claude (le prochain clic sur l'image) ; point : l'endroit montré, entouré d'or
+const S = { zones: false, zone: null, cadre: null, calque: null, boite: null, W: null, K: 1, joue: false, boucle: false, vitesse: 1, muet: false, reperes: true, dernier: 0, aDessiner: true, vise: null, anime: false, audio: null, versionSon: null, pointage: null, point: null };
 let frise, temps, alerte, btLecture, tete;
 
 export function construire() {
-  Object.assign(S, { W: null, joue: false, boucle: false, vitesse: 1, vise: null, anime: false, audio: null, versionSon: null });
+  Object.assign(S, { W: null, joue: false, boucle: false, vitesse: 1, vise: null, anime: false, audio: null, versionSon: null, pointage: null, point: null });
   S.cadre = h('iframe', { src: '/scene.html', title: 'La vidéo', class: 'scene-cadre', tabindex: '-1' });
   S.calque = h('div', { class: 'calque', onpointermove: survol, onpointerdown: prendre, onpointerleave: () => viser(null) });
-  S.boite = h('div', { class: 'scene-boite' }, S.cadre, S.calque);
+  // ce que l'application TikTok pose par-dessus la vidéo : en haut les onglets, à droite les boutons, en bas la légende
+  const tiktok = h('div', { class: 'zones-tiktok', 'aria-hidden': 'true', hidden: true }, h('span', { class: 'z-haut' }, 'Heure, onglets, recherche'), h('span', { class: 'z-cote g' }), h('span', { class: 'z-cote d' }), h('span', { class: 'z-droite' }, 'Boutons'), h('span', { class: 'z-bas' }, 'Nom, légende, musique'));
+  S.boite = h('div', { class: 'scene-boite' }, S.cadre, tiktok, S.calque, h('p', { class: 'consigne-point', 'aria-live': 'polite' }, "Clique sur l'endroit à montrer à Claude (Échap : annuler)"));
   alerte = h('p', { class: 'scene-alerte', role: 'status', hidden: true });
   btLecture = bouton('', () => lecture(!S.joue), { icone: 'lecture', titre: 'Lecture (Espace)', classe: 'rond or' });
   const btBoucle = bouton('', () => { S.boucle = !S.boucle; btBoucle.setAttribute('aria-pressed', S.boucle); }, { icone: 'boucle', titre: 'Rejouer ce plan en boucle (L)', enfonce: false, classe: 'discret' });
   const btVitesse = bouton('×1', () => { S.vitesse = VITESSES[(VITESSES.indexOf(S.vitesse) + 1) % VITESSES.length]; btVitesse.querySelector('span').textContent = '×' + String(S.vitesse).replace('.', ','); synchro(); }, { titre: 'Vitesse', classe: 'discret' });
   const btSon = bouton('', () => { S.muet = !S.muet; btSon.replaceChildren(icone(S.muet ? 'muet' : 'son')); btSon.setAttribute('aria-pressed', !S.muet); synchro(); }, { icone: S.muet ? 'muet' : 'son', titre: 'Son', enfonce: !S.muet, classe: 'discret' });
   const btReperes = bouton('', () => { S.reperes = !S.reperes; btReperes.setAttribute('aria-pressed', S.reperes); dessinerReperes(); }, { icone: 'reperes', titre: 'Montrer ce qui se déplace', enfonce: S.reperes, classe: 'discret' });
+  const btZones = bouton('', () => basculerZones(btZones), { icone: 'zones', titre: 'Ce que cache TikTok (Z)', enfonce: false, classe: 'discret' });
+  const btPlein = bouton('', pleinEcran, { icone: 'plein', titre: 'Plein écran (F)', classe: 'discret' });
+  btZones.id = 'bt-zones';
   btBoucle.id = 'bt-boucle';
   temps = h('output', { class: 'temps' });
   tete = h('span', { class: 'tete-lecture' });
   frise = h('div', { class: 'frise', role: 'slider', tabindex: '0', 'aria-label': 'Position dans la vidéo', 'aria-valuemin': '0', onpointerdown: glisserFrise });
-  const zone = h('div', { class: 'scene-zone' }, S.boite);
+  const zone = S.zone = h('div', { class: 'scene-zone' }, S.boite);
   new ResizeObserver(() => ajuster(zone)).observe(zone);
+  new ResizeObserver(() => { if (E.resolu?.plans) dessinerFrise(); }).observe(frise);      // (la place des numéros change avec la largeur)
   S.cadre.addEventListener('load', () => { S.W = S.cadre.contentWindow; brancher(S.W); charger(); dire('moteur'); });
   quand('resolu', charger);
   quand('selection', () => { const s = E.selection; if (s.plan !== undefined && !S.joue && planA(E.t) !== s.plan) allerAuPlan(s.plan); dessinerReperes(); });
-  return h('section', { class: 'scene', 'aria-label': 'Scène' }, zone, alerte, h('div', { class: 'transport' }, btLecture, temps, h('span', { class: 'ressort' }), btBoucle, btVitesse, btSon, btReperes), frise);
+  return h('section', { class: 'scene', 'aria-label': 'Scène' }, zone, alerte, h('div', { class: 'transport' }, btLecture, temps, h('span', { class: 'ressort' }), btBoucle, btVitesse, btSon, btReperes, btZones, btPlein), frise);
 }
 export const joue = () => S.joue;
+// montrer un endroit à Claude : le prochain clic sur l'image donne le point (en pixels de la vidéo) et ce qui s'y trouve
+export function pointer(fn) {
+  S.pointage = fn;
+  S.boite.classList.toggle('pointe', !!fn);
+  if (fn && S.joue) lecture(false);
+}
+export const pointe = () => !!S.pointage;
+export function marquerPoint(p) { S.point = p; dessinerReperes(); }
+export function basculerZones(bt = document.getElementById('bt-zones')) {
+  S.zones = !S.zones;
+  S.boite.querySelector('.zones-tiktok').hidden = !S.zones;
+  bt?.setAttribute('aria-pressed', String(S.zones));
+}
+export function pleinEcran() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else S.zone?.requestFullscreen?.().catch(() => { /* refusé par le navigateur : rien à faire */ });
+}
 function ajuster(zone) {
   const r = zone.getBoundingClientRect();
   S.K = Math.max(.1, Math.min((r.height - MARGE) / 1920, (r.width - MARGE) / 1080));
@@ -69,7 +93,7 @@ function preparerSon() {
   S.audio = new Audio(`/api/video/${E.nom}/audio.wav?v=${E.v_resolu}`);
   S.audio.preload = 'auto';
   S.versionSon = E.v_resolu;
-  S.audio.addEventListener('canplay', () => { if (S.joue) synchro(); }, { once: true });      // (la musique se compose la première fois : l'image n'attend pas)
+  S.audio.addEventListener('canplay', () => { if (S.joue) synchro(); }, { once: true });      // (le son se mixe la première fois : l'image n'attend pas)
 }
 function synchro() {
   if (!S.audio) return;
@@ -117,9 +141,11 @@ function montrer() {
 }
 
 // ------------------------------------------------------------------ la frise : un plan = un morceau, sa longueur = sa durée
+const NUMERO_MIN = 20;                            // px : la place qu'il faut pour écrire « 18 » sans le chevaucher
 function dessinerFrise() {
   const tt = total();
-  frise.replaceChildren(...E.resolu.plans.map((p, i) => h('span', { class: 'morceau ' + (p.registre || (p.fin ? 'fin' : '')), style: { left: p.debut / tt * 100 + '%', width: p.duree / tt * 100 + '%' }, title: `Plan ${i + 1}` }, String(i + 1))), tete);
+  const large = frise.clientWidth || 600;           // (un numéro seulement si son morceau a la place de l'écrire)
+  frise.replaceChildren(...E.resolu.plans.map((p, i) => h('span', { class: 'morceau ' + (p.registre || (p.fin ? 'fin' : '')), style: { left: p.debut / tt * 100 + '%', width: p.duree / tt * 100 + '%' }, title: `Plan ${i + 1}` }, p.duree / tt * large >= NUMERO_MIN ? String(i + 1) : '')), tete);
 }
 function glisserFrise(e) {
   const r = frise.getBoundingClientRect(), vers = (ev) => aller((ev.clientX - r.left) / r.width * total());
@@ -136,7 +162,7 @@ const aire = (b) => (b[2] - b[0]) * (b[3] - b[1]);
 const sous = ([x, y]) => S.W.FILM.elements(E.t).filter(q => x >= q.boite[0] && x <= q.boite[2] && y >= q.boite[1] && y <= q.boite[3]).sort((a, b) => (b.genre === 'acteur') - (a.genre === 'acteur') || aire(a.boite) - aire(b.boite))[0];
 const memeSource = (a, b) => a && b && a.ou === b.ou && a.liste === b.liste && a.k === b.k;
 const choisie = (x, s, i) => s.plan === i && x.genre === s.genre && (x.genre === 'acteur' ? x.k === s.k : memeSource(x.source, s.source));
-const etiquette = (x) => x.genre === 'acteur' ? joli(x.id) : nomme(x.type || x.gen);
+const etiquette = (x) => x.genre === 'acteur' ? nomPersonnage(x.id) : x.nom || nomme(x.type || x.gen);
 function repere(x, classe) {
   const [x0, y0, x1, y1] = x.boite;
   return h('div', { class: 'repere ' + classe, style: { left: x0 * S.K + 'px', top: y0 * S.K + 'px', width: (x1 - x0) * S.K + 'px', height: (y1 - y0) * S.K + 'px' } }, h('span', {}, etiquette(x)));
@@ -144,8 +170,9 @@ function repere(x, classe) {
 export function dessinerReperes() {
   if (!S.calque) return;
   if (!S.W?.FILM || S.joue || !E.resolu?.plans.length) { S.calque.replaceChildren(); return; }
-  const i = planA(E.t), choisi = S.W.FILM.elements(E.t).find(x => choisie(x, E.selection, i));
-  S.calque.replaceChildren(...(S.reperes && S.vise ? [repere(S.vise, 'vise')] : []), ...(choisi ? [repere(choisi, 'choisi')] : []));
+  const i = planA(E.t), choisi = S.W.FILM.elements(E.t).find(x => choisie(x, E.selection, i)), p = S.point && planA(S.point.t) === i ? S.point : null;
+  S.calque.replaceChildren(...(S.reperes && S.vise ? [repere(S.vise, 'vise')] : []), ...(choisi ? [repere(choisi, 'choisi')] : []),
+    ...(p ? [h('div', { class: 'repere-point', style: { left: p.x * S.K + 'px', top: p.y * S.K + 'px' } })] : []));
 }
 function viser(x) {
   S.vise = x;
@@ -170,6 +197,13 @@ function deplacer(film, i, x, dx, dy, de) {
 function prendre(e) {
   if (S.joue || e.button !== 0 || !S.W?.FILM || !E.resolu) return;
   const p0 = point(e), x = sous(p0), i = planA(E.t);
+  if (S.pointage) {
+    e.preventDefault();
+    const fn = S.pointage;
+    pointer(null);
+    fn({ x: Math.round(p0[0]), y: Math.round(p0[1]), t: E.t, sur: x ? etiquette(x) : '' });
+    return;
+  }
   if (!x) { choisir({ genre: 'plan', plan: i }); return; }
   e.preventDefault();
   choisir(x.genre === 'acteur' ? { genre: 'acteur', plan: i, k: x.k } : { genre: 'objet', plan: i, source: x.source });

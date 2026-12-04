@@ -20,7 +20,9 @@ Réserve, sur demande : `question`, `promesse`, `temoignage`, `evangile`.
 **L'image : le format « lumière »** (`references/moteur-film.md` § 0) — notre identité : l'image dans une fenêtre en
 arche bordée d'or sur un panneau bleu nuit ; dessous, le texte dit mot à mot, le mot prononcé s'allume en or ; le
 moment clé passe à la lumière dorée ; la fin sur une lampe allumée. On s'inspire de la PRÉCISION et de la NARRATION
-des meilleures vidéos d'enseignement (Alexis, 23/11), on ne copie jamais leur style. **Le moteur de film** :
+des meilleures vidéos d'enseignement (Alexis, 23/11), on ne copie jamais leur style. La même identité (« la lampe » :
+couleurs, écritures, marque, comptes TikTok et Instagram) vaut partout : `references/identite.md`, source unique
+`assets/identite/identite.css`. **Le moteur de film** :
 personnages sur un **squelette 3D** (face, trois-quarts, profil, dos ; cinématique inverse ; marche à pieds
 plantés ; visages, émotions, lèvres sur la vraie voix), **lieux générés en perspective** (pièces, meubles, maisons
 antiques, villes, arbres par espèce, végétation, chemins, animaux par espèce, accessoires, foules de gens tous
@@ -28,7 +30,9 @@ différents) sur un **sol** qui donne à chaque chose sa taille logique, matièr
 rayons, brume), **caméra qui cadre les personnages qu'on lui nomme** (visages toujours au-dessus des sous-titres),
 **graphismes d'explication** (texte cinétique au rythme de la voix, icônes qui se dessinent, annotations
 manuscrites, listes, comparaisons, cartes de verset). **Aucune banque : pour chaque script, Claude décrit les
-personnages et compose les lieux** ; le SVG à la main ne sert qu'à ce qu'aucun générateur ne fait. Exemple vérifié,
+personnages et compose les lieux**, et **construit sur mesure** ce qu'aucun générateur ne fait (`"gen": "construction"` :
+n'importe quel objet ou ouvrage, en cm, en perspective, éclairé) — les créations ne sont jamais limitées à un stock
+(Alexis, 30/11). Exemple vérifié,
 100 % généré : `assets/exemple-film/film.json` (« Trop loin pour revenir ? », le fils prodigue).
 
 **Ce qui ne bouge jamais** :
@@ -62,7 +66,9 @@ Copier `assets/charte.md` dans le dossier de travail ; tous les scripts prennent
 2. **Le journal** : chercher dans les conversations passées `JOURNAL VIDÉO FOI` ; numéro = plus grand + 1 ; ne
    jamais refaire la situation ni le passage des 3 dernières vidéos.
 3. **L'idée** (`formats.md` § 3) : si Alexis donne un passage ou un thème, partir de là ; sinon proposer 2–3 idées
-   (la situation d'aujourd'hui, le passage, la phrase de Jésus, la 1re phrase).
+   (la situation d'aujourd'hui, le passage, la phrase de Jésus, la 1re phrase). Dans le kit, l'atelier les trouve lui-même
+   (`python vf.py idees` : calendrier, déjà fait, chiffres, idées écartées, recherche web ; passages vérifiés dans la Segond) ;
+   ce qu'Alexis a gardé est dans `videos/idees.json`, ce qu'il a écarté dans `videos/propositions.json` (ne plus le proposer).
 4. **Lire le passage en entier** : `python3 scripts/bible.py "Marc 5:21-43"` (+ `--jesus`). Tout fait historique
    ajouté se vérifie sur le web (source gardée).
 5. Lire `references/mission.md`, `formats.md`, `bible.md`, `accroche.md`, `ecriture.md`, `moteur-film.md`.
@@ -76,8 +82,10 @@ Copier `assets/charte.md` dans le dossier de travail ; tous les scripts prennent
 4. **Le casting et les lieux, inventés pour ce script** (`moteur-film.md` § 2–3) : décrire chaque personnage
    (âge, silhouette, peau, cheveux, vêtements ; deux descriptions s'il change, ex. riche puis en haillons) ;
    COMPOSER chaque lieu avec les générateurs sur un `sol` en perspective (ciel, relief, sol, bâtiments, arbres,
-   végétation, meubles, animaux, accessoires, foule ; 4–6 détails qui racontent ; lumière cohérente) — un SVG à la
-   main seulement pour ce qu'aucun générateur ne fait. Regarder chaque lieu en aperçu avant d'aller plus loin.
+   végétation, meubles, animaux, accessoires, foule ; 4–6 détails qui racontent ; lumière cohérente). **Ce qu'aucun
+   générateur ne fait se CONSTRUIT pour ce script** (`moteur-film.md` § 3 bis : en cm, avec des formes de base, en
+   perspective et éclairé) — jamais renoncer à un objet, ni changer l'histoire, parce qu'il n'est pas « en stock » ; le
+   SVG à la main n'est qu'un dernier recours. Regarder chaque lieu en aperçu avant d'aller plus loin.
 5. **La mise en images** (`moteur-film.md` § 4–5) : caméra par `cadre` (qui, quel plan), poses, visages, gestes
    AU MOT, déplacements (x et y), objets qui bougent, matières, transitions. Pour aller vite : poser d'abord les
    acteurs (qui, où), puis `scripts/realisateur.py video.json` (`vf.py realiser`) PROPOSE le reste
@@ -119,9 +127,10 @@ Rendu sur la carte graphique, capture PNG sans perte, un navigateur par worker, 
 plans modifiés sont re-rendus (un plan = un morceau, nommé par l'empreinte de tout ce qui le dessine, moteur compris) ;
 le son aussi est gardé s'il n'a pas changé. Mesuré le 24/11/2026 (PC portable, RTX 3060) : 92 s en ≈ 2 min 30, une
 retouche d'un plan en ≈ 25 s. `--brouillon` (images JPEG) pour aller plus vite, `--sans-gpu` sans carte graphique.
-La voix est découpée sur ses pauses et chaque plan recalé ; texte mot à mot ; lèvres sur la voix ; musique
-composée pour la vidéo (ou `--musique`) sous la voix ; souffle, pop et carillon discrets ; **aucune ambiance ni
-bruitage** ; −14 LUFS. Sans `--voix` : brouillon aux durées estimées, avec la musique.
+La voix est découpée sur ses pauses et chaque plan recalé ; texte mot à mot ; lèvres sur la voix ; **aucun son
+fabriqué** (ni musique composée, ni bruitage) : la musique est un vrai morceau, ajouté dans TikTok en publiant, ou importé
+dans l'atelier (`videos/<nom>/musique.mp3`, `--musique`) et mixé sous la voix ; −14 LUFS. Sans `--voix` : brouillon aux
+durées estimées.
 
 ## 6. Vérifier la vidéo finale
 Extraire une image au milieu de chaque plan (`ffmpeg -ss <t> -i video.mp4 -frames:v 1 x.jpg`), la 1re et la
@@ -132,10 +141,12 @@ dans le moteur (`scripts/film/web/`) et on refait le rendu.
 ## 7. Livrer
 1. Le **MP4** et le **JSON** de la vidéo (tout est généré à partir de lui : il suffit pour la retoucher).
 2. Prêts à copier : une **description** TikTok (≤ 150 caractères, la situation + le passage, sans appât), 4–5
-   hashtags (#jesus #bible #foi #dieu + 1 lié à la situation), le **commentaire à épingler** (« Écris “prie pour
-   moi” et je prierai pour toi 🙏 »), et un rappel : activer l'étiquette « contenu généré par l'IA » de TikTok.
+   hashtags (#jesus #bible #foi #dieu + 1 lié à la situation), le **commentaire à épingler, écrit pour CETTE vidéo**
+   (jamais le même d'une vidéo à l'autre : une question ou une porte ouverte qui part de SA situation, par ex. pour
+   l'angoisse du dimanche soir « Toi aussi, le dimanche soir pèse lourd ? Écris “prie pour moi”, je prierai pour toi. »),
+   et un rappel : activer l'étiquette « contenu généré par l'IA » de TikTok.
    Dans le kit : les écrire dans le bloc `"livrables"` du JSON (`numero`, `description`, `hashtag`, `situation`,
-   `invitation`, `commentaire` facultatif ; `"levier"` à la racine) puis `vf.py livrables` (contrôle la longueur et
+   `invitation`, `commentaire` ; `"levier"` à la racine) puis `vf.py livrables` (contrôle la longueur et
    les appâts, écrit `livrables.txt`) — `vf.py tout` enchaîne tout, de la vérification aux livrables.
 3. **Finir par la ligne de journal** :
    `📓 JOURNAL VIDÉO FOI 3 — Trop loin pour revenir ? — format : recit — passage : Luc 15:11-32 — situation : sentiment d'être allé trop loin — levier : identification — pont : Luc 15:18 — invitation : prière`
@@ -144,6 +155,10 @@ dans le moteur (`scripts/film/web/`) et on refait le rendu.
 Vidéo, statistiques ou commentaires envoyés par Alexis → `references/audit.md` : mesurer (`scripts/audit.py`),
 verdict classé par impact, PUIS corriger le skill (moteur, vérificateur, références, charte) et livrer le `.skill`
 mis à jour. **La mesure de la chaîne = les vies touchées**, puis l'attention (rétention à 2 s, durée moyenne).
+Dans le kit, les chiffres se notent dans la page **Analyse** de l'atelier (TikTok et Instagram, les vies touchées, ce que
+disent les gens ; Claude peut les lire sur une capture d'écran) : `videos/<nom>/publication.json`, jamais dans `video.json`.
+`python vf.py analyser [--video v01]` relit les vidéos publiées et leurs chiffres → `videos/analyses.json` ; les leçons
+retenues entrent dans la charte d'un clic d'Alexis (`references/audit.md` § 2 bis).
 Commentaires : `mission.md` § Les commentaires (détresse → 3114, 15 / 112, SOS Amitié — jamais remplacer une aide
 humaine).
 
@@ -161,10 +176,11 @@ que les images voulues de l'exemple, puis se documente dans `moteur-film.md` (§
 installé est en lecture seule : le copier, le modifier, puis livrer un nouveau `videos-foi.skill`.
 
 L'atelier : `scripts/atelier.py` (serveur local, aucune dépendance) sert `scripts/atelier/` (l'interface) et la scène
-`/scene.html` (le moteur lui-même) ; voir `moteur-film.md` § 6 quater. La musique :
-`scripts/noyau/musique.py` (composition → vrai piano FluidSynth + SoundFont si installés, sinon synthèse).
+`/scene.html` (le moteur lui-même) ; voir `moteur-film.md` § 6 quater. Le son :
+`scripts/noyau/audio.py` (la voix ; un vrai morceau dessous s'il y en a un).
 
 Repères : 1080 × 1920, 30 i/s ; un adulte mesure ≈ 460 px debout à `y_ref` du sol ; sous-titres de y 1250 à
-~1420 ; rien d'important sous y 1650 ni à droite de x 880 en bas (interface TikTok). Ressources libres incluses :
+~1420 ; rien d'important sous y 1650, et rien d'écrit à droite de x 940 entre y 770 et 1630 (les boutons de TikTok :
+contrôlé par l'aperçu ; le texte dit reste dans une colonne x 140 → 940). Ressources libres incluses :
 polices Inter Display, Fraunces, Caveat (OFL) dans `assets/polices`, 2 400 icônes Lucide (ISC) dans
 `assets/icones` ; Rhubarb Lip Sync (MIT) téléchargé à la première synchro des lèvres.

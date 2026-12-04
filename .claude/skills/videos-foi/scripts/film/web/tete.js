@@ -13,6 +13,12 @@
   const N_BOUCLES = 110, N_LISIERE = 30;
   const MAIN = 8, MAIN_PRES = 2.4, MAIN_FONDU = 1.8;                      // u : longueur de la main ; distance de l'œil à la main où il se ferme, puis se rouvre
   const SANS_FAVORIS = ['degarni', 'chauve', 'rase'];
+  // la barbe naissante : la couleur de la barbe tirée vers un gris bleuté (les poils ras sous la peau), presque transparente,
+  // fondue sur ses bords (en demi-unités de tête)
+  // les reflets des cheveux courts suivent les mèches (du sommet vers le front, ENTRE elles) : en travers, ils les croisaient
+  // en « # » sur le dessus de la tête (03/12)
+  const REFLETS_COURTS = [[[-.13, 1.12], [-.25, .94], [-.37, .76]], [[.16, 1.12], [.18, .94], [.2, .76]]];
+  const NAISSANTE = { froid: '#4d5a6e', k_froid: .35, opacite: .3, flou: .2 };
   const miroir = (c) => c.map(([az, el]) => [-az, el]);
 
   // ------------------------------------------------------------------ contours (azimut, élévation) sur le crâne
@@ -134,7 +140,11 @@
       }
       const d = ds.filter(Boolean);
       if (d.length) {
-        barbe += ba.style === 'naissante' ? `<path d="${d.join(' ')}" fill="${cBa}" opacity=".26"/>` : pe.forme(d, cBa, { taille: 6 * uh, decal: .08, k_ombre: .24 });
+        // la barbe naissante (03/12) : une OMBRE froide et fondue sur la peau, pas un aplat brun à bord net (qui faisait un
+        // museau, ou un masque plus clair que la peau sous une lumière chaude) — découpée dans le visage : rien sur le cou
+        barbe += ba.style === 'naissante'
+          ? `<g clip-path="url(#${idV})"><path d="${d.join(' ')}" fill="${tint(B.mix(ba.couleur, NAISSANTE.froid, NAISSANTE.k_froid))}" opacity="${NAISSANTE.opacite}" filter="${pe.flou(NAISSANTE.flou * uh)}"/></g>`
+          : pe.forme(d, cBa, { taille: 6 * uh, decal: .08, k_ombre: .24 });
         if (ba.style !== 'naissante') {
           const cl = pe.decoupe(d), y0 = longue ? -1.35 : -.95;
           let poils = '';
@@ -184,7 +194,7 @@
         if (d2.length && !couvert) {
           const cl = pe.decoupe(d2);
           let meches = '', clairs = '';
-          if (st === 'court') { for (const [a, b] of [[-1.0, -1.15], [-.55, -.72], [.1, -.1], [.55, .5], [1.0, 1.1]]) meches += F.dLigneEll(K, ell2, [[a * .5, 1.22], [B.lerp(a * .5, b, .5), .95], [b, .66]]); clairs += F.dLigneEll(K, ell2, [[-.5, 1.05], [-.2, .86], [.15, .74]]) + F.dLigneEll(K, ell2, [[-.15, 1.15], [.25, .98], [.55, .84]]); }
+          if (st === 'court') { for (const [a, b] of [[-1.0, -1.15], [-.55, -.72], [.1, -.1], [.55, .5], [1.0, 1.1]]) meches += F.dLigneEll(K, ell2, [[a * .5, 1.22], [B.lerp(a * .5, b, .5), .95], [b, .66]]); clairs += REFLETS_COURTS.map(r => F.dLigneEll(K, ell2, r)).join(''); }
           if (['long', 'mi_long', 'tresse'].includes(st)) { const raie = ch.raie ?? (M.fem ? .24 : .04); for (const sd of [-1, 1]) { const r0 = raie; for (const e of [.5, .95]) meches += F.dLigneEll(K, ell2, [[r0, 1.1 + e * .1], [sd * .55 + r0 * .5, .86 + e * .12], [sd * (1.05 + e * .15), .5 + e * .05], [sd * (1.22 + e * .22), .05], [sd * (1.24 + e * .25), -.45]]); clairs += F.dLigneEll(K, ell2, [[sd * .35 + r0, .98], [sd * .75, .78], [sd * 1.08, .42]]); } meches += F.dLigneEll(K, ell2, [[raie, .78], [raie * .9, 1.1], [raie * .6, 1.5]]); }
           if (['queue', 'chignon'].includes(st)) for (const az of [-1.35, -.8, -.25, .3, .85, 1.4]) meches += F.dLigneEll(K, ell2, [[az, .66 - Math.abs(az) * .3], [az * 1.12, .95 - Math.abs(az) * .18], [az * 1.6, 1.08 - Math.abs(az) * .15]]);
           dessus += `<g clip-path="url(#${cl})" fill="none" stroke-linecap="round"><path d="${meches}" stroke="${chO}" stroke-width="${f(.3 * uh)}" opacity=".5"/><path d="${clairs}" stroke="${chL}" stroke-width="${f(.5 * uh)}" opacity=".7"/></g>`;
@@ -335,6 +345,8 @@
       const bandes = [[.2, 1.14, coc], [.52, 1.16, B.teinte(coc, ctx.ombre, .1)], [.8, 1.06, coc]];
       for (const [el, k, c] of bandes) s += pe.forme(F.dEllipse(F.ellipse(pr, add(crane.c, app(Hf, [0, ty * el, -.3 * u])), [mul(Hf.x, tx * k * Math.cos(el * .72)), mul(Hf.y, 2.5 * u), mul(Hf.z, tz * k * Math.cos(el * .72))])), c, { taille: 5 * u, decal: .12 });
     } else if (co.svg) { const s3 = surf(0, .6, 1.05); s += o.colle(s3, `<g transform="scale(${f(u / 4.7)})">${co.svg}</g>`); }
+    // (30/11 : une coiffe CONSTRUITE et collée sur la tête a été essayée puis retirée — juste de face, elle glissait de trois-quarts
+    // et disparaissait de profil : une coiffe doit envelopper le crâne en 3D, comme les types ci-dessus)
     void M;
     return s;
   }

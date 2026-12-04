@@ -17,6 +17,7 @@ import json
 import os
 import statistics
 import sys
+import shutil
 import tempfile
 
 from PIL import Image, ImageDraw
@@ -26,7 +27,7 @@ sys.path.insert(0, ICI)
 import film as FILM               # noqa: E402
 from noyau import images as IM    # noqa: E402
 
-CADRE_ARCHE = [46, 70, 1034, 1130]
+CADRE_ARCHE = [120, 245, 960, 1146]       # l'arche du format lumière (FEN de film.js, depuis le 30/11 : dans ce que montrent les applis)
 HAUT_CASE = 360
 SAUT_MIN = .004          # un saut change au moins 0,4 % de la zone…
 SAUT_FACTEUR = 6         # … et au moins 6 fois plus que le pas d'image médian de la bande
@@ -91,6 +92,7 @@ def principal():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cas")
     ap.add_argument("--sortie", required=True)
+    ap.add_argument("--images", help="garder les images en taille réelle dans ce dossier (pour les regarder une à une)")
     a = ap.parse_args()
     film = FILM.charger(a.cas, {})
     bandes = film.pop("bandes", None)
@@ -108,6 +110,10 @@ def principal():
         # images des bandes sont trop espacées pour mesurer un saut elles-mêmes
         sortie = FILM.node(resolu, dossier, "--instants", ",".join(f"{t:.2f}" for t in tous), capture=True)
         resultats = [(b, bande(b, dossier)) for b in bandes]
+        if a.images:
+            os.makedirs(a.images, exist_ok=True)
+            for t in tous:
+                shutil.copy(os.path.join(dossier, f"t_{t:06.2f}.png"), a.images)
     os.makedirs(os.path.dirname(os.path.abspath(a.sortie)), exist_ok=True)
     planche(resultats, a.sortie)
     n = sum(1 for ligne in sortie.splitlines() if ligne.startswith("!! SAUT"))

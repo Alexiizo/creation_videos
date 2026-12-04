@@ -13,7 +13,11 @@ personnages et COMPOSE les lieux dont CE script a besoin ; le moteur les constru
   manuscrites, listes, comparaisons, chiffres, cartes de verset) ;
 - la **synchro** au mot (tout ce qui a un `"mot"`) et des lèvres (Rhubarb, sur la vraie voix).
 
-Tout ce que les générateurs ne savent pas faire se dessine en SVG pour la vidéo (`"svg"` dans une couche ou un objet).
+**Rien n'est limité à un stock (Alexis, 30/11 : « des créations littéralement infinies, du sur-mesure »).** Ce qu'aucun
+générateur ne fait, Claude le CONSTRUIT pour ce script avec le langage de construction (§ 3 bis) : n'importe quel objet,
+meuble, machine, véhicule, façade, enseigne — en perspective, éclairé, ombré, aussi précis que le reste. Les objets
+« déjà prêts » (`"gen": "objet"`) ne sont que des raccourcis ; on ne choisit jamais une idée, un plan ou un décor parce
+qu'il existe déjà. Le SVG à la main (`"svg"`) n'est plus qu'un dernier recours (sans perspective ni lumière).
 
 Rendu : Chromium (Playwright) dessine chaque image, ffmpeg encode ; Python cale la voix, les sous-titres, les lèvres
 et le son. Exemple complet et vérifié, 100 % généré (aucun fichier de décor) : `assets/exemple-film/film.json`
@@ -35,7 +39,14 @@ Dans le kit Claude Code, les mêmes commandes s'écrivent `python vf.py verifier
 Notre identité visuelle (inspirée pour la PRÉCISION et la NARRATION des meilleures vidéos d'enseignement, jamais
 copiée) :
 - **L'image vit dans une fenêtre en arche** (un vitrail, une porte ouverte) bordée d'un filet d'or, posée sur un
-  **panneau bleu nuit** ; l'arche fait x 46 → 1034, y 70 → 1130 (réglable : `"style": {"fenetre": {…}}`).
+  **panneau bleu nuit** ; l'arche fait x 120 → 960, y 245 → 1146 (réglable : `"style": {"fenetre": {…}}`) : **dans ce que montrent VRAIMENT
+  TikTok et Instagram** (30/11, mesuré sur les écrans d'Alexis : sur un téléphone haut, la vidéo 9:16 remplit la hauteur et
+  perd ≈ 97 px de chaque côté ; l'heure et les onglets couvrent le haut jusqu'à y ≈ 240, les boutons le bord droit x ≥ 860 de
+  y 830 à 1700, le nom et la légende le bas dès y ≈ 1480 — `ZONE_SURE` dans `film.js`, la touche Z de l'atelier les montre).
+  Tout est **composé dans la fenêtre de référence** (x 46 → 1034, y 70 → 1130 : les cadrages, les `y_ecran`, les `y` et
+  `position` des graphismes s'écrivent toujours dans ces coordonnées) puis réduit d'un seul facteur dans l'arche réelle :
+  chaque plan garde la composition pour laquelle il a été pensé et contrôlé. Le texte dit passe entre x 220 et 860, de
+  l'arche à y 1480 (jamais sous les boutons ni sous la légende).
 - **Sous l'arche, le texte dit** : par morceaux de phrase (coupés sur la ponctuation, jamais après un article), mot
   à mot avec la voix ; les mots à venir sont bleu-gris, **le mot dit s'allume en or** (« Ta parole est une lampe à
   mes pieds »), les mots dits restent ivoire. Police Fraunces. Pas d'autres sous-titres.
@@ -47,25 +58,22 @@ copiée) :
   figure vue de loin, une foule symbolique). Pas de contours ; ombres découpées douces ; mains en moufle.
 - **Les petits signes** qui montrent ce qu'on ressent (§ 5) : ondes d'angoisse, goutte, cœur qui bat, bulle,
   pensée (avec une icône ou une petite scène), traits qui assaillent, téléphone avec message.
-- **Le son** : voix devant, musique composée pour la vidéo (piano feutré + nappe : `"style": {"musique":
-  {"tonalite": "G", "tempo": 70, "humeur": "espoir" | "intime" | "grave"}}`, intensité par plan `"musique": 0–1`,
-  ou `--musique fichier`), souffle aux changements de plan (`"son_transition": false` pour l'enlever), « pop »
-  feutré des cartes et bulles, carillon de fin. Aucune ambiance, aucun bruitage.
-  La musique suit la **courbe de l'histoire** (`film.py courbe_emotion`) : elle installe (aujourd'hui), raconte, MONTE
-  sur le plan qui précède le moment clé, CULMINE sur le plan au panneau doré, s'apaise (explication), se résout
-  (invitation) ; un **thème** de 5 notes (le même pour toute la vidéo) est posé au début, repris une octave plus haut
-  au moment clé, puis lentement avant la fin ; la fin est une vraie **cadence** (dominante → tonique).
+- **Le son** : la voix seule, bien vivante, devant ; **aucun son fabriqué** (ni musique composée, ni souffle, pop ou carillon,
+  ni ambiance, ni bruitage : Alexis les trouvait mauvais, 29/11). La musique est un VRAI morceau : ajoutée dans TikTok
+  en publiant (sous licence, choisie à l'oreille ; « Volume » : son original 100 %, morceau 10–15 %), ou un morceau
+  qu'Alexis importe dans l'atelier (`videos/<nom>/musique.mp3`, ou `--musique fichier`) : mixé sous la voix en stéréo,
+  fondu d'entrée et de sortie, bouclé s'il est court, un peu plus bas quand on parle (`"style": {"niveau_musique_db": -15}`).
   Le **contrôle du son** à chaque rendu (`rendu/son.json` + une ligne) : −14 LUFS ± 1 (mastering en deux passes),
   crête ≤ −1,5 dBTP, voix ≥ 14 dB au-dessus de la musique ; un brouillon sans voix vise −21 LUFS.
 - Repères de cadrage : la caméra `cadre` place les visages dans l'arche (pas besoin d'éviter des sous-titres) ;
-  laisser le haut de l'arche respirer ; les groupes larges : `y_ecran` 450–700.
+  laisser le haut de l'arche respirer ; les groupes larges : `y_ecran` 450–700 (coordonnées de la fenêtre de référence).
 
 ## 1. La structure du JSON
 ```jsonc
 {
   "titre": "Trop loin pour revenir ?", "type_video": "recit", "passage": "Luc 15:11-32", "pont": {"ref": "Luc 15:18"},
   "mots_rouges": ["Jésus", "Dieu"],                         // en corail dans les sous-titres
-  "style": {"format": "lumiere", "grain": 0.05, "musique": {"tonalite": "G", "tempo": 70, "humeur": "espoir"}},
+  "style": {"format": "lumiere", "grain": 0.05},
   "mots_par_seconde": 3.0,                                   // voix vivante
   "personnages": { "theo": {…}, "fils": {…}, "jesus": {…} },   // § 2 — décrits pour CE script
   "lieux": { "salon": {…}, "maison": {…}, "champ": {…} },        // § 3 — composés pour CE script
@@ -154,7 +162,7 @@ inconnue est une ERREUR du vérificateur (le moteur l'ignorerait sans bruit).
 | `lampadaire` | lampadaire de rue (mât, crosse, lanterne) ; allumé : cône de lumière et flaque au sol, et c'est une SOURCE qui éclaire les personnages | `x`, `y`, `h` (≈ 430), `sens`, `allume`, `lumiere`, `couleur` |
 | `animal` | porc, mouton, agneau, chevre, ane, cheval, chien, boeuf, chameau, colombe, coq, poule (le coq `pose: chante` : tête levée, bec ouvert, trois petits arcs — on l'entend sans bruitage) | `espece`, `x`, `y`, `taille`, `sens`, `pose: debout\|broute\|marche\|couche\|chante`, `couleur` ; perché (muret, toit) : `y_sol` = le sol sous lui (sa taille), `profondeur` = celle de son support |
 | `accessoire` | pieces, bourse, coupe, pain, lampe (à huile, flamme vivante), bougie, telephone, livre, cruche, carouges, assiette, tasse, baton, panier | `type`, `x`, `y`, `taille`, `couleur`, `allume`, `n` |
-| `foule` | des gens GÉNÉRÉS, tous différents (âge, peau, vêtements, coiffes), tournés vers ce qu'ils regardent | `n`, `zone`, `epoque: antique\|moderne`, `vers: [x, y]`, `poses`, `seed` |
+| `foule` | des gens GÉNÉRÉS, tous différents (âge, peau, vêtements, coiffes), tournés vers ce qu'ils regardent | `n`, `zone`, `epoque: antique\|moderne`, `vers: [x, y]`, `poses`, `seed`, `sexe: homme\|femme` et `enfants: false` (QUI est là, fidèle au texte : les onze disciples = `"sexe": "homme", "enfants": false`) |
 | `barque` | barque de pêche de Galilée (coque, plat-bord, mât et voile latine), DANS l'eau, qui tangue (l'eau devant la coque reste à niveau, ses bords se fondent dans le lac) | `x`, `y` (ligne de flottaison), `l`, `sens`, `voile`, `tangue` (degrés, 0 = immobile), `couleur`, `eau` — passagers : `"porte_par"` + `"coupe_y"` |
 | `puits` | margelle de pierres, poutre, corde et seau | `x`, `y`, `r`, `seau`, `couleur` |
 | `tombeau` | tombeau taillé dans le roc, pierre ronde | `x`, `y`, `l`, `h`, `ouvert` (0 fermé → 1 roulée), `lumiere` (0–1 : le tombeau vide), `couleur` |
@@ -182,6 +190,60 @@ Un objet hors-sol (une lumière, des rayons) se range dans la profondeur avec `"
 `tourne`, `vent`, `derive`, `vacille`, `scintille`, et des images-clés `"cles": [{"t": 0, "x": 0}, {"mot": "ouvre",
 "x": 120}]`. Les générateurs le font déjà (feuillages, herbes, queues, têtes des animaux qui broutent, flammes).
 
+## 3 bis. Construire sur mesure (`"gen": "construction"`, `scripts/film/web/construire.js`)
+Pour tout ce que le script demande et qu'aucun générateur ne fait — un violon, une machine à café, un vélo, un comptoir
+de laverie, un lit de camp, une façade d'immeuble, un abribus, un panneau de basket —, Claude le **construit pour ce
+script**, comme un menuisier : pièce par pièce, **en centimètres, aux vraies dimensions**. Le moteur met chaque pièce en
+perspective dans le lieu, teinte chaque face selon la lumière (dessus clair, côtés plus sombres, dessous plus encore,
+comme les meubles), cache ce qu'on ne voit pas, range les pièces de l'arrière vers l'avant, pose l'ombre au sol.
+```jsonc
+{"gen": "construction", "nom": "machine à laver", "x": 70, "y": 1000,     // x, y : coin avant gauche AU SOL (comme un objet)
+ "rotation": 25,                       // degrés autour de la verticale (une chaise tournée)
+ "suspendu": true,                     // au mur, au plafond : pas d'ombre au sol (sinon le bas doit toucher y = 0)
+ "siege": true,                        // on peut s'y asseoir (le vérificateur ne crie plus « assis dans le vide »)
+ "lumiere": {"a": [22, 160, 22], "couleur": "#ffe2a8", "rayon": 70},   // elle éclaire (halo, et les visages voisins)
+ "matieres": {"coque": "#e8e4dc"},     // ses propres noms de couleurs, si on veut
+ "pieces": [
+   {"forme": "boite", "a": [0, 0, 0], "t": [60, 85, 60], "c": "plastique", "arrondi": 2},
+   {"forme": "anneau", "a": [30, 40, -0.8], "axe": "z", "r": 19, "epaisseur": 2.2, "c": "chrome"},
+   {"forme": "cylindre", "a": [30, 40, -0.4], "axe": "z", "r": 17, "long": 0.4, "c": "#3a4a5a", "matiere": "verre"}]}
+```
+**Le repère de l'objet** : x vers la droite, y vers le HAUT (0 = le sol), z vers le FOND (0 = la face avant, négatif =
+devant elle). Les mesures sont en cm (un adulte ≈ 175, une porte ≈ 208, une table ≈ 75, une assise ≈ 45, une tasse ≈ 9).
+**Les formes** (toutes en cm) :
+| forme | ce qu'elle fait | mesures |
+|---|---|---|
+| `boite` | un pavé (caisson, plateau, pied, porte, écran posé) | `a` coin avant gauche bas, `t` [largeur, hauteur, profondeur], `arrondi` |
+| `plaque` | une face plane quelconque (écran incliné, toit, pente, vitre) | `points` [[x,y,z]…] (3 ou plus, dans un même plan) |
+| `extrusion` | une silhouette avec une épaisseur (corps de guitare, dossier, lettre découpée) | `a`, `contour` [[x,y]…] (face avant), `prof`, `lisse` |
+| `cylindre` | un rond qui s'allonge (pied, colonne, roue pleine, cône si `r2`) | `a` centre d'un bout, `axe` y/x/z ou [dx,dy,dz], `r`, `long`, `r2`, `creux` |
+| `tour` | un volume tourné (vase, bouteille, tasse, abat-jour, pot) | `a` centre du bas, `profil` [[rayon, hauteur]…] de bas en haut, `ouvert` |
+| `sphere` | une boule, un œuf (tête de lampe, feuillage, bouton) | `a` centre, `r` ou [rx, ry, rz] |
+| `tube` | une barre ou un fil qui passe par des points (cadre de vélo, guidon, anse, câble) | `points`, `r`, `courbe` (true : lissé) |
+| `anneau` | un cercle épais (roue, cerceau, hublot, panier de basket) | `a` centre, `axe`, `r`, `epaisseur` |
+| `coussin` | une forme molle (matelas, assise rembourrée) | `a`, `t`, `arrondi` |
+| `etoffe` | un tissu posé qui retombe (nappe, drap, couverture) | `a`, `t`, `tombe` |
+| `texte` | une inscription (enseigne, étiquette) — jamais du HTML | `a`, `texte`, `taille`, `police` voix/interface/main |
+**Répéter** : `"repeter": {"n": 4, "pas": [37, 0, 0]}` (des pieds, des marches, des étagères, une rangée de fenêtres).
+**Couleur** (`c`) : un code `#rrggbb` ou une **matière** qui donne la couleur ET le fini (la lumière qu'elle renvoie) :
+`bois`, `bois_clair`, `bois_sombre`, `metal`, `chrome`, `laiton`, `fonte`, `or`, `verre` (transparent), `plastique`,
+`ceramique`, `cuir` (brillants), `tissu`, `pierre`, `beton`, `terre_cuite`, `papier`, `caoutchouc` (mats), `ecran` (il
+luit), `ecran_eteint`. Une couleur à soi avec un fini : `"c": "#c9473a", "matiere": "brillant"` (mat, brillant, metal,
+verre, ecran).
+**Comment bien construire** (c'est là que se joue la précision) :
+1. Partir des VRAIES dimensions de la chose (les chercher si besoin) et d'un croquis mental vu de face : quelles pièces,
+   où elles se touchent. Tout ce qui est posé touche ce qui le porte (le bas d'une tasse = le haut du plateau).
+2. Peu de pièces bien placées valent mieux que beaucoup : 3 à 15 en général ; un détail qui raconte (le hublot, la
+   tasse rouge, l'enseigne allumée) plutôt que dix qui encombrent.
+3. Ce qui est collé sur une face (une poignée, un bouton, un hublot) est juste devant elle : z = -0,5 à -1.
+4. Un ensemble posé sur un autre (la machine à café sur le comptoir) peut être dans la même construction : ses pièces
+   commencent à la hauteur du plateau.
+5. REGARDER le résultat en grand (`vf.py apercu`, ou `node gen.js cas.json out.png` dans `scripts/film/test/`) avant de
+   continuer : une pièce qui flotte, qui traverse, qui manque se voit tout de suite. Le vérificateur dit si l'ouvrage
+   flotte (« suspendu » s'il est au mur), si une forme ou une mesure manque, si une matière n'existe pas.
+Bancs de référence (des choses qui n'existent nulle part dans le moteur, construites de zéro) :
+`scripts/film/test/bancs/construire/` (une laverie, une rue, des gros plans).
+
 ## 4. Les plans (une phrase = une image)
 ```jsonc
 {
@@ -198,7 +260,7 @@ Un objet hors-sol (une lumière, des rayons) se range dans la profondeur avec `"
                            {"mot": "court", "pose": "court", "x": 900, "y": 1500, "duree": 2.6}]}],
   "objets": [{"gen": "animal", "espece": "porc", "x": 760, "y": 1760, "taille": 260, "pose": "broute"}],
   "graphiques": [ … § 5 … ],
-  "pause": 0.5, "ambiance": "vent", "bruitages": [{"t": 1.2, "nom": "whoosh"}], "etalonnage": {…}
+  "pause": 0.5, "etalonnage": {…}
 }
 ```
 **La caméra cadre des PERSONNAGES** : `"cadre": id ou [ids]` + `"plan"` → le moteur calcule x, y, zoom pour que
@@ -206,6 +268,17 @@ ces personnages soient dans l'image ET leurs visages au-dessus des sous-titres. 
 personnages), `large` (en pied), `moyen` (des genoux à la tête), `americain`, `serre` (buste), `visage`. Réglages :
 `y_ecran` (hauteur du visage, 760–1000), `x_ecran`, `zoom_k`, `dx`, `dy`, `tremble`. Progression type : `ensemble` ou
 `large` pour situer → `moyen` pour l'action → `serre` / `visage` pour l'émotion. La caméra bouge toujours un peu.
+
+**Le PLAN DE DÉTAIL (insert)** : la caméra cadre aussi une CHOSE — tout objet, construction, meuble ou couche du lieu
+ou du plan qui a un `"id"` : `{"mot": "assiette", "cadre": "assiette", "plan": "detail", "coupe": true}`. Ce que la
+phrase nomme se MONTRE (l'assiette qu'il fixe, la lettre qu'elle relit, la lampe qui reste allumée) : l'œil reçoit une
+image neuve, la phrase devient concrète. Plans d'une chose : `detail` (elle occupe ≈ 60 % de l'arche), `serre`, `moyen`
+(avec ce qui l'entoure), `large`. Le moteur mesure la chose sur son dessin même. Une tête ne doit jamais être à moitié
+dans le cadre : soit elle est entière, soit elle est dehors. Le moteur s'approche donc un peu plus pour la sortir, sinon
+il monte la chose dans l'image. S'il n'y arrive pas, le contrôle du cadrage le dit. Des mains ou un buste dans un plan de
+détail, c'est voulu. Une chose ET un personnage (`["lettre", "marie"]`) se cadrent comme le personnage, élargis pour
+que la chose entre. Pour les petits objets, il faut une chose construite qui ait du détail (§ 3 bis). L'agrandissement
+s'arrête à ×12, au-delà du trait d'un objet pensé pour être vu de loin.
 
 **Le corps** : `vue` 0 (de face) · 35 (trois-quarts, défaut) · 90 (profil) · 180 (de dos), `sens` 1 (vers la
 droite) / −1. Poses : `debout`, `face`, `profil`, `dos`, `marche`, `court`, `assis` (sur un siège : les pieds au
@@ -243,6 +316,19 @@ ouverte en éventail, index qui pointe, deux doigts qui bénissent) et les doigt
 `colere`, `inquiet`, `honte`, `determine`, `paix`, `prie`, `yeux_fermes`, `emerveille`, `fatigue`, `soulage`,
 `tendre` ; `"regard": [x, y]` ; `"parle": 1` → avec `--voix`, la bouche suit la vraie voix (visèmes Rhubarb,
 téléchargé une fois ; sinon bouche procédurale).
+**Un visage sur mesure** (30/11 : les noms ci-dessus ne sont que des points de départ) : `"visage": {"base": "triste",
+"bouche": .2, "sour_a": 10}` — l'émotion exacte de CE moment (un sourire triste, une peur retenue, la honte qui se
+détend). Réglages, chacun borné à ce qu'un visage sait faire : `oeil` ouverture 0–1,4 · `paupiere` 0–0,55 · `sour_h`
+hauteur des sourcils −0,3–0,6 · `sour_a` angle −25 (colère) – +25 (chagrin, inquiétude) · `bouche` courbe −1–1 ·
+`ouvre` 0–0,9 · `plisse` joues 0–0,8 · `pupille` 0,55–1,2 · `regard_y` −1–1 · `rond` (bouche en O), `dents`, `larmes`,
+`rougit`, `ferme_doux`, `etoiles` 0–1. Un visage passe en douceur d'un réglage à l'autre, comme d'un nom à l'autre.
+**Ce qu'il tient, ce qu'il porte, construit sur mesure** (§ 3 bis, en cm) : `"tient": {"pieces": […], "droit": true}` —
+l'origine (0, 0, 0) est le point que la main serre (l'anse d'une tasse, le manche d'un pinceau) ; `"droit": true` garde
+l'objet debout quoi que fasse le poignet (tasse pleine, bougie, lanterne), sinon il suit l'axe de la main (téléphone,
+pinceau, clé). Une pose qui serre : `porte`, `telephone`, `appel`, `pense`, `lit`, `prend_main`, ou `"main_av": "tient"`.
+Porté : `"accessoires": [{"os": "dos", "pieces": […]}]` (dos, torse, bassin, main_av, main_ar : un sac à dos, un
+badge, une sacoche). Les COIFFES restent celles que le moteur enroule autour du crâne (`coiffe.type`, toutes couleurs) :
+une coiffe construite et collée sur la tête a été essayée et retirée le 30/11 (juste de face, fausse de profil).
 Tout ce qui a un `"mot"` est calé sur ce mot (`"mot_n"` pour la 2e occurrence, `"decale"` en secondes).
 
 ## 5. Les graphismes : expliquer simplement
@@ -261,18 +347,27 @@ Tout ce qui a un `"mot"` est calé sur ce mot (`"mot_n"` pour la 2e occurrence, 
 | `citation` | LA carte de la Parole : nuit, filet d'or, petite lampe ; la citation s'allume mot à mot avec la voix (vérifiée mot pour mot). Sans `entete` : « PAROLE DE JÉSUS » seulement si le plan déclare `"cite": [{"ref": …, "qui": "jesus"}]`, sinon « LA BIBLE DIT » ; un en-tête qui nomme Jésus sans ce « qui » est une ERREUR (on ne met pas dans sa bouche ce que dit le récit) | `ref`, `texte` (sinon pris dans la Bible), `entete` (« PAROLE DE JÉSUS », « IL SE DIT »…), `mot`, `y` |
 | `badge` | pastille nuit + filet d'or (« UNE HISTOIRE DE JÉSUS · LUC 15 », « 2 H DU MATIN », « LUC 15:20 ») | `texte`, `position`, `taille`, `fond: clair`, `icone` |
 | `bulle` | bulle de parole près de la tête | `sur` (id), `cote`, `contenu: sourire\|gribouillis\|triste\|points\|coeur\|question\|exclamation`, `icone`, `texte` |
-| `pensee` | bulle de pensée : une icône ou une petite scène (souvenir, imagination) | `sur`, `icone`, ou `acteur: {id, pose, vue, visage}` |
+| `pensee` | bulle de pensée : une icône, un personnage, ou une VRAIE SCÈNE (le souvenir d'une table pleine, le rêve) | `sur`, `icone`, `acteur: {id, pose, vue, visage}`, ou `scene: {lieu, acteurs, objets, camera}` (une image dans l'image, voir dessous) |
 | `ondes`, `goutte` | l'angoisse, le bruit ; la gêne, la peur | `sur`, `vitesse`, `couleur` ; `cote` |
 | `coeur` | le cœur qui bat (vite : peur ; lent : paix ; rouge : amour) | `sur`, `bpm`, `dx`, `dy`, `taille`, `couleur` |
 | `traits` | ce qui assaille quelqu'un (bruit, regards, pression) | `sur`, `de: gauche\|droite`, `n`, `vitesse` |
-| `telephone` | un téléphone tenu vers nous, le message qui s'écrit | `position`, `taille`, `texte`, `rotation` |
+| `telephone` | un téléphone tenu vers nous : le message qui s'écrit, la PHOTO qui arrive | `position`, `taille`, `texte` (le message, ou la légende de la photo), `de` (la conversation, en haut : « Famille ♥ »), `photo: {lieu, acteurs, objets, camera, proportion}` (une image dans l'image ; `proportion` = hauteur / largeur, 0,75 par défaut), `rotation` — de `taille` ≥ 75 % de l'arche, c'est un plan sur l'écran : il cache le visage exprès |
 | `fin` | l'écran de fin : la lampe allumée, la phrase, le passage | `ligne`, `texte`, `sous` |
 | **enseigner** (`enseigner.js`) | | |
 | `carte` | la carte EXACTE de la Palestine du 1er siècle (`assets/geographie/palestine_1er_siecle.json`, coordonnées sourcées ; lieux débattus marqués « ? ») : les lieux s'allument en or quand on les dit, le trajet se dessine, les étiquettes évitent l'eau et se décalent | `cadre: tout\|galilee\|lac\|judee\|samarie\|[lat0,lat1,lon0,lon1]` (`lac` : le lac de Galilée et ses villes), `lieux: ["Nazareth", {nom, mot}]`, `trajet: [lieux]`, `mot_trajet`, `regions`, `titre` — un lieu inconnu est une erreur (avec la liste) |
 | `frise` | la frise chronologique : une ligne d'or, chaque date arrive avec la voix, « aujourd'hui » en lumière | `points: [{annee (négatif = av. J.-C.), texte, mot, ici, date}]`, `de`, `a`, `titre` |
 | `definition` | un mot expliqué : sa langue d'origine (avec prudence : le sens établi, jamais une étymologie douteuse) | `terme`, `langue`, `original`, `translit`, `sens`, `ref`, `y` |
-Les annotations se placent dans les zones libres : dans l'arche à côté des visages, jamais dans la colonne droite
-de TikTok (x > 880 entre y 1000 et 1650) ni en bas (y > 1650). Les bulles restent d'elles-mêmes dans l'arche.
+Les annotations se placent dans les zones libres : dans l'arche à côté des visages, jamais dans la colonne de boutons
+des applis (x > 860 entre y 830 et 1700, `ZONE_SURE.boutons` de `film.js`, que le contrôle lit aussi) ni en bas. Les
+bulles restent d'elles-mêmes dans l'arche, hors de cette colonne.
+
+**L'IMAGE DANS L'IMAGE** (`photo` d'un téléphone, `scene` d'une bulle) : on MONTRE ce qu'une phrase décrirait, au lieu de
+l'écrire (jamais « Photo : la grande table… » en texte). C'est une scène figée, décrite comme un plan : `lieu` (ou ses
+`couches`), `acteurs`, `objets`, `camera`. Elle est dessinée par le même moteur, sur mesure (le lieu et les personnages
+se décrivent comme les autres, dans `lieux` et `personnages`). Le moteur la dessine une fois, puis la cadre sur les
+visages comme on prend une photo : le groupe remplit la largeur, les têtes sont au tiers haut. Les lèvres ne bougent pas.
+Pour qu'on la lise, il faut des personnages proches les uns des autres, des enfants debout (assis derrière une table, on
+ne voit que leurs cheveux), et un grand téléphone (`taille` ≈ 860, au milieu de l'arche).
 
 ## 6. Le contrôle (obligatoire avant le rendu)
 1. `verifier_film.py` : zéro ERREUR (citations mot pour mot, paroles de Jésus et en-têtes qui les attribuent,
@@ -288,7 +383,8 @@ de TikTok (x > 880 entre y 1000 et 1650) ni en bas (y > 1650). Les bulles resten
    (« !! SAUT plan 4 · marie : poignet av bondit de 142 px ») — souvent une `"transition"` trop courte.
    La **mise en page** aussi (tous les 0,1 s) : deux graphismes qui se recouvrent (« badge et pensee se recouvrent »),
    un graphisme posé sur un visage (« visage caché par liste »), un grand mot posé sur une tête, cheveux compris (« texte posé
-   sur la tête »), un signe qui sort de l'arche, le texte dit qui ne tient pas sous l'arche. Et le
+   sur la tête »), un signe qui sort de l'arche, le texte dit qui ne tient pas sous l'arche, et tout ce qui est écrit sous les boutons de TikTok
+   (à droite de x 940, entre y 770 et 1630 : « passe sous les boutons de TikTok »). Et le
    vérificateur, sans rien dessiner : ce qui flotte (posé sur l'horizon ou au-dessus), les échelles qui ne tiennent
    pas (un animal hors de ×0,5–×2 de sa taille habituelle, un personnage agrandi à la main), les noms inconnus (meuble,
    arbre, animal, matière de sol), les fenêtres, portes et objets accrochés à une hauteur impossible (en cm), l'eau qui ne
@@ -305,7 +401,7 @@ de TikTok (x > 880 entre y 1000 et 1650) ni en bas (y > 1650). Les bulles resten
    | 6 | La lumière raconte : l'heure, les ombres, le moment clé qui s'illumine | — |
    | 7 | Le monde est logique : rien ne flotte, échelles, perspective, raccords d'un plan à l'autre | vérificateur |
    | 8 | Enseigner : chaque explication a son visuel juste et exact, aucun texte inutile | carte (lieux vérifiés) |
-   | 9 | Le son : voix devant et vivante, musique qui suit l'histoire, −14 LUFS | `son.json` (+ l'écoute d'Alexis) |
+   | 9 | Le son : voix devant et vivante, aucun son fabriqué (un vrai morceau dessous, ou ajouté dans TikTok), −14 LUFS | `son.json` (+ l'écoute d'Alexis) |
    | 10 | Fidélité et porte : la Bible exacte, Jésus digne, une porte simple sans pression | vérificateur (Bible, appâts) |
 
 ## 6 bis. La précision (retour d'Alexis du 25/11 : « un taux de précision parfait »)
@@ -364,6 +460,9 @@ Chaque règle ci-dessous est automatique ; le JSON n'a rien à dire de plus.
   sans astre. Un soleil bas sur l'horizon reste chaud.
 - **La barque** est coupée net par la ligne d'eau : en tanguant, elle n'en sort jamais ; dessous, l'ombre de la coque.
 - **Une flèche de note** part du bord de ce qui est écrit, jamais à travers un mot.
+- **Le texte dit** tient dans une colonne centrée (x 140 → 940) : jamais sous les boutons j'aime / commentaires de TikTok.
+  Ses lignes sont équilibrées, et un article, une préposition, « ne », « te », « se » ne finissent jamais une ligne
+  (`lie` sur le mot, dans `film.py` ; un bloc lié ne dépasse pas 16 caractères, pour toujours pouvoir se couper).
 - **Bâtiment** : la porte et son linteau tiennent dans le mur ; aucune jarre devant une porte.
 - **Applique** : platine vissée au mur, tige, abat-jour ; pas d'ombre au sol. **Caisse** : lattes, montants cloués, couvercle.
 - **Poser sur un meuble** : `"sur": "<id du meuble>"` (et `"fond"` 0 devant → 1 au fond) calcule la hauteur, la taille et
@@ -375,22 +474,98 @@ Chaque règle ci-dessous est automatique ; le JSON n'a rien à dire de plus.
 ## 6 quater. L'atelier (`python vf.py interface`, ou double-clic sur « Ouvrir l'atelier »)
 Tout l'outil dans le navigateur, sur http://localhost:8765 (rien ne sort de l'ordinateur ; un autre site ne peut ni lire ni
 écrire ; deux écritures en même temps ne s'écrasent jamais : on choisit la version à garder).
-- **Accueil** : les vidéos en arches ; « Nouvelle vidéo » (avec la phrase à donner à Claude).
+- **Trois pages, en haut** (30/11) : **Vidéos** (`#/`), **Analyse** (`#analyse`, `#analyse/<nom>` ouvre les chiffres d'une
+  vidéo), **Identité** (`#identite`) ; la marque (`atelier/marque.js`) et la page où l'on est s'allume en or. L'atelier porte
+  l'identité de la chaîne (`references/identite.md`) : ses teintes dérivent d'`assets/identite/identite.css`.
+- **Accueil** : l'ouverture — « Ta parole est une lampe à mes pieds », chaque mot s'allume en or l'un après l'autre (une fois,
+  comme le mot dit dans les vidéos ; immobile si l'on a demandé moins d'animations) — et ce que les vidéos ont fait, dit comme
+  la charte le compte (« 3 420 personnes ont entendu parler de Lui, 17 vies touchées ») ; puis les vidéos en arches (la couverture si elle est prise) ; « Nouvelle vidéo » → « Créer et laisser Claude
+  l'écrire » (la vidéo s'ouvre sur le panneau Claude : on le regarde l'écrire) ou « je l'écris moi-même » ; chercher un titre ou un passage ; filtres À finir / Prêtes à poster / Publiées ; sur chaque vidéo, un menu :
+  Dupliquer (sans voix, rendus ni publication), Mettre à la corbeille (`videos/.corbeille/`, « Annuler » tout de suite, ou
+  « Remettre » depuis la Corbeille ; « Vider » efface pour de bon, après confirmation). **Idées** : « Me proposer des
+  idées » (Claude cherche : calendrier, déjà fait, web ; passages vérifiés — `formats.md` § 3) avec « Ce qui t'inspire »
+  (un commentaire reçu, une envie) ; chaque proposition : En faire une vidéo, Garder (au carnet `videos/idees.json`), Pas pour
+  moi (Claude ne proposera plus rien d'approchant) ; le carnet, et « En faire une vidéo » prépare la demande pour Claude.
+  La page ne se recharge sur une nouvelle version de son code que si ce code se lit (`node --check`) et que tout ce que ses
+  modules importent existe. **État de l'outil** : `vf.py docteur`.
+- **Analyse** (`atelier/chiffres.js` — pas « analyse.js », que les bloqueurs de publicité bloquent —, `scripts/analyse.py`) : le bilan (des personnes, puis les vies touchées, la part qui
+  regarde jusqu'au bout, la part qui réagit) ; « Ce que Claude en retient » (`vf.py analyser` : résumé, ce qui marche, ce qui
+  coince, leçons avec « Ajouter à la charte », une idée pour la suivante avec « En faire une vidéo ») ; vidéo par vidéo (un
+  tableau, la phrase de Claude sur chacune ; « Je l'ai publiée » pour celles qui sont prêtes) ; deux graphiques (vues, part
+  regardée jusqu'au bout : une mesure chacun). La fiche d'une vidéo : TikTok et Instagram côte à côte, « Lire une capture
+  d'écran » (choisie, glissée ou collée : Claude lit les chiffres, ils sont surlignés pour être vérifiés), les vies touchées,
+  ce que disent les gens, ce qu'Alexis en retient ; tout s'enregistre seul dans `publication.json` (`references/audit.md` § 2 bis).
+- **Identité** (`atelier/identite.js`) : la marque et la photo de profil à télécharger (PNG 1080 × 1080), le nom du compte
+  (écrit dans la charte, `"serie"`), la bio proposée, l'aperçu du profil avec les vraies couvertures en 3:4, les couleurs
+  (lues dans `identite.css`, un clic copie le code), les écritures, ce qui ne bouge jamais.
+- **Musique** (en haut du Texte) : aucune par défaut — elle s'ajoute dans TikTok en publiant ; « Importer un morceau »
+  (mp3, wav, m4a… converti en `musique.mp3` stéréo) le met sous la voix, s'entend aussitôt dans la scène, avec son
+  volume (`niveau_musique_db`), « Remplacer », « Retirer » ; un lien vers des morceaux gratuits (Pixabay).
 - **Texte** : le manuscrit ; chaque mot s'allume quand la voix le dit ; clic sur un mot = cet instant ; double-clic =
   le réécrire ; « + » entre deux plans = un plan de plus (chacun reste où le plan d'avant l'a laissé). Les alertes
   (vérificateur et contrôle des images) se rangent sous leur plan.
-- **La scène** : la vidéo qui se joue avec le son ; on prend un personnage ou un objet à la souris ; boucle, vitesse, frise.
+- **La scène** : la vidéo qui se joue avec le son ; on prend un personnage ou un objet à la souris ; boucle, vitesse, frise ;
+  ce que cache TikTok (Z) ; plein écran (F) ; « ? » rappelle tous les raccourcis.
 - **Colonne de droite** : ce qui est choisi (plan, personnage, objet, signe) ; gestes et visages se choisissent SUR
-  DESSIN ; les objets se posent à leur taille réelle (un cadre, une horloge vont au mur).
+  DESSIN ; les objets se posent à leur taille réelle (un cadre, une horloge vont au mur). Sur un plan : dupliquer le plan ;
+  **Voix de ce plan** (l'écouter, « Refaire » une seule phrase, « Importer ma voix » : un mp3, wav ou m4a enregistré
+  ailleurs, converti et posé sur le plan ; `vf.py voix` ne le remplace jamais tant que le texte ne change pas) ;
+  **Note pour Claude** (`"note"` sur le plan : le vérificateur alerte tant qu'elle est là ; « Les faire faire » les envoie
+  toutes à Claude — il fait chaque note puis l'EFFACE).
+- **Claude dans l'atelier** (onglet Claude à droite, touche C ; `scripts/assistant.py`, `atelier/claude.js`) : Alexis écrit
+  ce qu'il veut ; la demande part avec ce qu'il regarde (plan, instant, ce qu'il a choisi) et, s'il clique « Montrer un
+  endroit » puis sur l'image, le point exact (x, y sur 1080 × 1920, et ce qui s'y trouve) ; le serveur fige l'image de cet
+  instant, le point entouré d'or (`videos/<nom>/.atelier/claude/vue-N.png`), puis lance `claude -p` (le forfait d'Alexis)
+  dans le projet. **Confinement** (`noyau/claude.py`) : `--permission-mode dontAsk` (sans lui, le réglage « tout autoriser »
+  d'Alexis passait outre : essai du 26/11) ; écrire seulement dans `videos/<nom>/` ; seules commandes : `vf.py verifier`,
+  `realiser [--appliquer]`, `apercu`, `livrables` de CETTE vidéo, `vf.py bible`, `vue`, `session` ; jamais la voix, le
+  rendu, git ni `.env` (refusés d'office, y compris `a ; b`, `..`, une autre vidéo). Chaque étape s'affiche en direct (« Lit
+  la référence… », « Modifie la vidéo », « Vérifie la vidéo : zéro erreur »…) et la vidéo change sous ses yeux ; pendant
+  ce temps elle ne se modifie pas à la main (le serveur refuse : 423) ; « Arrêter » à tout moment. Avant chaque demande,
+  une version est gardée : « Revenir à avant » ; tout ce que fait Claude pour une demande s'annule aussi d'un Ctrl+Z. La
+  conversation se poursuit (`--resume`) jusqu'à « Nouvelle conversation » ; historique `videos/<nom>/.atelier/claude.json`.
+  Raccourcis : Fais mes notes, Corrige les points à revoir, Regarde toutes les images. Une vidéo vide : « Laisser Claude
+  l'écrire ». Le Claude de la conversation le sait (`vf.py session` : « Claude DANS l'atelier… »).
+  **Rien ne se perd** : Claude tourne détaché de l'atelier et écrit tout ce qu'il fait dans un fichier
+  (`videos/<nom>/.atelier/claude/flux-*.jsonl`) ; fermer l'atelier ne le coupe pas, l'atelier rouvert le retrouve (pid et
+  heure de départ, jamais confondu avec un autre programme) et rattrape ce qu'il a fait entre-temps. Coupé (ordinateur éteint)
+  ou arrivé à la limite du forfait, la demande se met EN PAUSE avec tout ce qui est fait ; « Reprendre » relance la même
+  conversation (`--resume`) : il repart exactement d'où il en était (essai réel du 28/11 : coupé en pleine commande, il n'a
+  pas refait l'étape faite, a relancé la commande coupée, puis fini). Après la limite, il reprend tout seul à l'heure du
+  renouvellement si l'atelier est ouvert (« Ne pas reprendre tout seul » pour l'empêcher) ; l'accueil le dit (« Claude en
+  pause, reprend à 19 h 01 »). En pause, la vidéo se retouche à la main ; Claude relit la vidéo avant de reprendre.
 - **Personnages, Lieux, Bible** : apparence dessinée en direct ; l'heure et ce qu'on trouve dans un lieu ; la Bible
   Segond 1910 (référence ou mots, quelle que soit leur forme), « Mettre dans le plan » cite mot pour mot.
-- **Étapes** : Mettre en scène, Vérifier, Voix (toujours confirmée, avec le nombre de caractères), Contrôler, Rendre,
-  Publier (MP4 + textes à copier). Une commande à la fois, son journal, un bouton pour l'arrêter.
+- **La barre** (29/11, Alexis s'y perdait) : quatre étapes qui disent OÙ EN EST la vidéo — Texte → Voix → Vidéo →
+  Publiée ; verte = faite, dorée = la prochaine, un mot dessous (« 2 erreurs », « 3 phrases à refaire », « Brouillon sans
+  voix ») — et UN bouton doré, la prochaine chose à faire (`situation()` dans `atelier/etapes.js` : écrire avec Claude →
+  corriger les erreurs → faire les notes → la voix → créer la vidéo → publier → noter les chiffres). **Créer la vidéo** =
+  `vf.py finir` (images contrôlées → MP4 → livrables ; une image à revoir arrête tout et propose « Faire corriger par
+  Claude » ou « Créer quand même », `--forcer`). Un MP4 sans voix est un brouillon : jamais compté comme la vidéo prête
+  (`film.videos_finies` ne liste que `video.mp4` et `video_brouillon.mp4`, jamais la muette qu'un rendu raté laisse). Les
+  outils (mise en scène automatique, contrôler les images, refaire seulement le MP4, versions, raccourcis) sont dans « Plus » ;
+  le journal reste replié sauf s'il y a un souci.
+- **Les étapes, en détail** : Mettre en scène, Vérifier, Voix (deux façons : générée depuis l'atelier — forfait ElevenLabs payant —, ou
+  faite sur le site d'un seul coup avec le texte à coller, puis « Importer la voix complète » : découpée sur ses pauses,
+  un morceau par plan, posé comme une voix importée — `vf.py voix videos/<nom> --importer fichier`) ; la génération est toujours confirmée : les caractères à payer ET ce qu'il reste sur le compte
+  ElevenLabs, lu avec la clé de `.env` qui ne sort que vers ElevenLabs), Contrôler, Rendre (une jauge : plans faits sur
+  plans à faire ; à la fin, l'onglet et une notification le disent), Publier (le MP4 à télécharger, l'image de couverture
+  prise dans le MP4 à l'instant de la scène, les textes à copier, puis « Je l'ai publiée aujourd'hui » : la vidéo compte
+  comme publiée et la page Analyse s'ouvre sur ses chiffres — dans `publication.json`, jamais dans le JSON de la vidéo,
+  pour que le MP4 reste à jour ; l'ancienne forme `"publication"` du JSON se lit encore). Une commande à la fois, son
+  journal, un bouton pour l'arrêter.
 - Annuler / refaire (Ctrl+Z / Ctrl+Y), enregistrement automatique, versions d'avant ; ce qu'écrit Claude dans
   `video.json` arrive tout seul dans la page, sans jamais refermer une phrase en train de s'écrire ni redessiner un
   bouton sous le doigt.
-- Tests : `tests/test_atelier.py` (serveur : chemins, autres sites, conflits, noms, commandes ; voix ; et l'interface
-  pilotée dans un vrai navigateur par `scripts/film/test/atelier_e2e.js`).
+- **Relié à Claude** : la page écrit où en est Alexis (`videos/.atelier/session.json`, ses gestes dans `journal.jsonl`, la
+  dernière commande dans `travail.json`) ; `vf.py session` le résume, `vf.py vue` rend l'image qu'il regarde ; un hook de
+  Claude Code (`.claude/settings.json`, UserPromptSubmit) le donne à Claude à chaque message. Quand le code de la page
+  change, elle se recharge (si rien n'est en cours d'écriture) et revient à la vidéo, au plan et à l'instant ; quand le code
+  du serveur change, `vf.py interface` le relance (même jeton : la page continue) — seulement si ce nouveau code
+  démarre (importé à part d'abord : un code cassé ne ferme jamais l'atelier).
+- Tests : `tests/test_atelier.py` (serveur : chemins, autres sites, conflits, noms, commandes ; voix ; Claude dans
+  l'atelier avec un faux Claude, `tests/faux_claude.py`, qui parle comme le vrai et modifie vraiment la vidéo ; et
+  l'interface pilotée dans un vrai navigateur par `scripts/film/test/atelier_e2e.js`).
 
 ## 7. Améliorer le moteur sans rien casser
 - **Bancs d'essai d'animation** (`scripts/banc.py`, `vf.py banc <nom>`) : un petit cas au format des vidéos (plans
@@ -440,6 +615,12 @@ rendu plan par plan à relire.
   bulle de pensée ; « ensemble » (personnages petits, en bas) sous une liste, une comparaison ou un grand texte ;
   serré pour une émotion forte ou une phrase-choc très courte ; à l'invitation, on va vers le visage (moyen → serré,
   une prière n'a pas besoin du large) ; la caméra pousse un peu, et coupe au geste dans un plan long.
+- **Plan de détail** : une chose que la phrase nomme hors des citations (son `nom`, son `type`) et qui est dans le plan
+  ou son lieu se montre de près. La caméra coupe sur elle au mot où elle est dite. Si elle est dite dans les 3 premiers
+  mots, tout le plan est sur elle. Si elle est nommée en fin de phrase, la coupe recule au début de la proposition
+  (« …, seul à table » : on coupe à « seul »), pour avoir le temps de la voir. Ensuite, la caméra s'approche doucement.
+  Une chose sans `"id"` en reçoit un. Il n'y a pas de plan de détail dans ces cas : à l'accroche, à la porte ouverte, sur
+  un plan qu'occupe une carte, une liste ou un écran, quand un geste est dit après la chose, ni deux plans de suite.
 - **Variété** : jamais deux fois de suite la même image dans un lieu (celui qui agit → celui qui écoute → on s'éloigne) ; une
   citation montre celui qui la dit (lu dans l'en-tête) ; personne n'est cadré seul si un voisin serait coupé en deux. Le
   vérificateur alerte à trois fois la même image.

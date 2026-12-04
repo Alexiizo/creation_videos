@@ -1,7 +1,7 @@
 // Les personnages (décrits trait par trait, dessinés en direct), les lieux (l'heure, ce qu'on y trouve) et la Bible.
 import { E, quand, modifier, choisir, plan, planChoisi } from './etat.js';
 import { lire } from './api.js';
-import { moteur, nomme, joli, HEURES, PEAUX, CHEVEUX, TISSUS, AGES, STYLES, silhouette, portrait } from './catalogue.js';
+import { moteur, nomme, joli, nomPersonnage, HEURES, PEAUX, CHEVEUX, TISSUS, AGES, STYLES, silhouette, portrait } from './catalogue.js';
 import { h, dessin, bouton, nombre, choix, glisse, couleur, segments, dialogue, confirmer, avis, copier, sansDeranger } from './ui.js';
 import { poser, section, choisirObjet, poserObjet, nomObjet } from './inspecteur.js';
 import { allerAuPlan } from './scene.js';
@@ -21,7 +21,7 @@ const NEUF = { silhouette: 'femme', age: 'jeune', traits: 'simple', tete: 1.3, p
 export function listePersonnages() {
   const el = h('div', { class: 'fiches' }), dessiner = () => {
     const ids = Object.keys(E.film.personnages || {});
-    el.replaceChildren(...ids.map(id => h('button', { type: 'button', class: 'fiche', 'aria-pressed': String(E.selection.genre === 'personnage' && E.selection.id === id), onclick: () => choisir({ genre: 'personnage', id, plan: planChoisi() }) }, moteur()?.PERSO ? dessin(...portrait(E.film.personnages[id], 'neutre'), 'mini-portrait') : null, h('span', { class: 'nom' }, joli(id)), h('span', { class: 'aide' }, quantite(plansAvec(p => (p.acteurs || []).some(a => a.id === id)).length)))),
+    el.replaceChildren(...ids.map(id => h('button', { type: 'button', class: 'fiche', 'aria-pressed': String(E.selection.genre === 'personnage' && E.selection.id === id), onclick: () => choisir({ genre: 'personnage', id, plan: planChoisi() }) }, moteur()?.PERSO ? dessin(...portrait(E.film.personnages[id], 'neutre'), 'mini-portrait') : null, h('span', { class: 'nom' }, nomPersonnage(id)), h('span', { class: 'aide' }, quantite(plansAvec(p => (p.acteurs || []).some(a => a.id === id)).length)))),
       bouton('Nouveau personnage', () => demanderNom('Comment s\'appelle ce personnage ?', ids, id => { modifier(`créer ${id}`, f => { f.personnages = f.personnages || {}; f.personnages[id] = JSON.parse(JSON.stringify(NEUF)); }); choisir({ genre: 'personnage', id, plan: planChoisi() }); }), { icone: 'plus', classe: 'ajout' }));
   };
   const redessine = sansDeranger(el, dessiner);

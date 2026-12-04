@@ -4,9 +4,10 @@ Le manifeste (voix_plans/manifeste.json) garde, pour chaque fichier, l'empreinte
 et celle du texte seul. Un plan inséré, déplacé ou réécrit ne joue donc jamais la voix d'un autre, et une phrase déjà
 enregistrée se retrouve même si son plan a changé de numéro (rien n'est payé deux fois)."""
 import hashlib
+import json
 import os
 
-from . import lire_json
+from . import lire_json, remplacer
 from . import mots as TX
 
 
@@ -24,6 +25,27 @@ def manifeste(dossier):
         return {}
     brut = lire_json(f)
     return {k: v if isinstance(v, dict) else {"empreinte": v} for k, v in brut.items()}     # (anciens manifestes : l'empreinte seule)
+
+
+def ecrire_manifeste(dossier, man):
+    f = os.path.join(dossier, "manifeste.json")
+    with open(f + ".tmp", "w", encoding="utf-8") as fichier:
+        json.dump(man, fichier, indent=1)
+    remplacer(f + ".tmp", f)
+
+
+def importer(dossier, i, texte, mp3):
+    """Une voix enregistrée ailleurs (le site d'ElevenLabs, un téléphone) pour le plan i : elle vaut pour CE texte ;
+    si le texte change, elle devient « à refaire » ; tant qu'il ne change pas, vf.py voix ne la remplace jamais."""
+    os.makedirs(dossier, exist_ok=True)
+    f = os.path.join(dossier, nom(i) + ".mp3")
+    with open(f + ".tmp", "wb") as fichier:
+        fichier.write(mp3)
+    remplacer(f + ".tmp", f)
+    man = manifeste(dossier)
+    man[nom(i)] = {"empreinte": "importee-" + hashlib.sha1(mp3).hexdigest()[:12], "texte": empreinte_texte(texte), "importee": True}
+    ecrire_manifeste(dossier, man)
+    return f
 
 
 def etat(film, dossier):

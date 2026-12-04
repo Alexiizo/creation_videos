@@ -69,7 +69,7 @@ async function images(instants, dossier) {
     process.stdout.write(`t=${t.toFixed(2)} plan ${info.plan + 1}${pbs.length ? '  !! CADRAGE ' + pbs.join(' ; ') : ''}\n`);
   }
   fs.writeFileSync(path.join(dossier, 'tetes.json'), JSON.stringify(tetes));       // où sont les visages : contrôle de LISIBILITÉ (Python, sur les pixels)
-  for (const l of await controler(p, [...plans].sort((a, b) => a - b))) process.stdout.write(l + '\n');
+  if (!args.includes('--sans-controle')) for (const l of await controler(p, [...plans].sort((a, b) => a - b))) process.stdout.write(l + '\n');      // (une image à montrer : pas de contrôle)
   await b.close();
 }
 
@@ -81,7 +81,10 @@ async function images(instants, dossier) {
 const PAS_CONTROLE = 1 / 30;
 const VISAGE = .72;                 // rayon du visage, en part de la demi-hauteur de la tête
 const GRANDS = ['texte', 'mot', 'chiffre'], TETE = 1.12;   // les grands mots ne touchent pas la tête (cheveux compris) : rayon, en demi-hauteurs
-const BULLES = ['bulle', 'pensee'], CORPS_BULLE = .45;      // demi-étendue du corps de la bulle, en part de sa boîte (ses bords sont ronds)
+// la colonne de boutons des applis (j'aime, commentaires, partage), à droite : rien d'écrit ne passe dessous — sa place est
+// celle que mesure le film (ZONE_SURE.boutons, film.js : une seule source)
+const SOUS_TIKTOK = ['badge', 'ruban', 'bulle', 'pensee', 'etiquette', 'mot', 'chiffre', 'icone', 'note'];
+const BULLES = ['bulle', 'pensee'], CORPS_BULLE = .45;     // demi-étendue du corps de la bulle, en part de sa boîte (ses bords sont ronds)
 const OPAQUES = ['badge', 'ruban', 'citation', 'verset', 'definition', 'texte', 'liste', 'compare'];
 const DANS_ARCHE = ['badge', 'ruban', 'bulle', 'pensee', 'texte', 'liste', 'compare', 'chiffre', 'etiquette', 'mot', 'icone'];
 const SAUT_PX = 30;                 // un bond d'au moins 30 px (à l'échelle 1)…
@@ -92,7 +95,7 @@ const MIN_DUREE_ALERTE = .15;       // s : un défaut plus bref ne se voit pas (
 const SANS_CONTROLE = ['carte', 'frise', 'fin', 'ondes', 'goutte', 'coeur', 'traits', 'html', 'titre'];   // pleine arche, ou posés exprès sur quelqu'un
 async function controler(p, plans) {
   const spans = plans.map(i => ({ i, debut: film.plans[i].debut, duree: film.plans[i].duree }));
-  const reglages = { pas: PAS_CONTROLE, SAUT_PX, SAUT_FACTEUR, TOUS_LES, RECOUVREMENT_MAX, SANS_CONTROLE, VISAGE, GRANDS, TETE, OPAQUES, BULLES, CORPS_BULLE, DANS_ARCHE };
+  const reglages = { pas: PAS_CONTROLE, SAUT_PX, SAUT_FACTEUR, TOUS_LES, RECOUVREMENT_MAX, SANS_CONTROLE, VISAGE, GRANDS, TETE, OPAQUES, BULLES, CORPS_BULLE, DANS_ARCHE, SOUS_TIKTOK };
   const r = await p.evaluate(([spans, R]) => {
     const defauts = [], sauts = [];
     const aire = (b) => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0);
@@ -105,6 +108,7 @@ async function controler(p, plans) {
           out.push({ cle: `${gr[i].type}+${gr[j].type}`, id: 'graphismes', pb: `${gr[i].type} et ${gr[j].type} se recouvrent` });
       for (const g of gr) if (R.DANS_ARCHE.includes(g.type) && window.FILM.horsArche(g)) out.push({ cle: `arche<${g.type}`, id: g.type, pb: 'sort de l\'arche (texte plus court, ou "taille")' });
       for (const t of tetes) for (const g of gr) {
+        if (g.plein) continue;              // un téléphone qui remplit l'arche est le plan lui-même : on regarde son écran
         const mx = (g.x1 - g.x0) * .12, my = (g.y1 - g.y0) * .12;
         // un texte opaque (badge, carte, liste…) ne touche pas le visage (un disque) ; une bulle, un signe ne le couvrent pas
         const r = (t.r || 0) * (R.GRANDS.includes(g.type) ? R.TETE : R.VISAGE), dx = Math.max(g.x0 - t.x, 0, t.x - g.x1), dy = Math.max(g.y0 - t.y, 0, t.y - g.y1);
@@ -114,6 +118,10 @@ async function controler(p, plans) {
         if (couvre && !t.hors_champ) out.push({ cle: `${t.id}<${g.type}`, id: t.id, pb: R.GRANDS.includes(g.type) ? `${g.type} posé sur la tête` : `visage caché par ${g.type}` });
       }
       if (window.FILM.texteDeborde()) out.push({ cle: 'texte', id: 'texte', pb: 'le texte dit ne tient pas sous l\'arche (phrase trop longue)' });
+      const zb = window.FILM.ZONE_SURE.boutons, sous = (b) => b.right > zb.x && b.bottom > zb.y0 && b.top < zb.y1;
+      const kara = document.querySelector('.kara > div');
+      if (kara) { const r = document.createRange(); r.selectNodeContents(kara); if ([...r.getClientRects()].some(b => b.width > 2 && sous(b))) out.push({ cle: 'tiktok<kara', id: 'texte', pb: 'le texte dit passe sous les boutons de TikTok (à droite)' }); }
+      for (const g of gr) if (R.SOUS_TIKTOK.includes(g.type) && sous({ right: g.x1, top: g.y0, bottom: g.y1 })) out.push({ cle: `tiktok<${g.type}`, id: g.type, pb: 'passe sous les boutons de TikTok (à droite)' });
       return out.map(x => Object.assign(x, { genre: 'MISE EN PAGE' }));
     }
     for (const s of spans) {
@@ -157,6 +165,18 @@ const MOTEUR = empreinte(['web', 'web/index.html', 'web/film.css'].flatMap(f => 
   const c = path.join(__dirname, f);
   return fs.statSync(c).isDirectory() ? fs.readdirSync(c).filter(x => x.endsWith('.js')).sort().map(x => fs.readFileSync(path.join(c, x), 'utf8')) : [fs.readFileSync(c, 'utf8')];
 }).join('\n'));
+// L'ENCODAGE de chaque morceau. Les couleurs en BT.709, étiquetées : c'est ce que supposent les téléphones pour une vidéo HD ;
+// sans elles (la conversion par défaut est BT.601, sans étiquette), le corail virait de 10 niveaux, l'herbe de 9, le manteau
+// rouge de Jésus de 8, l'or de la lampe de 6 (mesuré le 03/12) — corrigé, rien ne bouge de plus de 2. Et une qualité d'envoi
+// haute : TikTok et Instagram réencodent tout, plus on leur donne, moins la deuxième compression abîme.
+// LES BANDES DANS LA NUIT (03/12) : l'image du moteur est lisse (le grain y trame les dégradés sombres) ; c'est x264 réglé
+// « animation » qui effaçait ce grain dans les images P et laissait des marches en blocs autour de l'arche (plage moyenne de
+// pixels identiques : 15,7 px, contre 2,4 dans l'image). Réglé « film » à CRF 13 : 3,9 px, plus de marches, +22 % de poids
+// (≈ 90 Mo pour 90 s) — mesuré sur 2 s de v02.
+const ENCODAGE = [
+  '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
+  '-c:v', 'libx264', '-preset', opt('preset', BROUILLON ? 'veryfast' : 'slow'), '-crf', opt('crf', BROUILLON ? '20' : '13'), '-tune', 'film',
+  '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
 const sansDebut = (q) => q && Object.fromEntries(Object.entries(q).filter(([k]) => k !== 'debut'));
 function idsActeurs(p) {
   const ids = new Set((p?.acteurs || []).map(a => a.id));
@@ -176,7 +196,7 @@ function morceaux(dossier) {
     const p = film.plans[m.i], prec = film.plans[m.i - 1], suiv = film.plans[m.i + 1];
     const ids = new Set([...idsActeurs(p), ...(p.transition === 'fondu' ? idsActeurs(prec) : [])]);
     m.cle = empreinte({
-      moteur: MOTEUR, fps, brouillon: BROUILLON, n: m.k1 - m.k0, plan: sansDebut(p), lieu: film.lieux?.[p.lieu], style: film.style,
+      moteur: MOTEUR, encodage: ENCODAGE, fps, brouillon: BROUILLON, n: m.k1 - m.k0, plan: sansDebut(p), lieu: film.lieux?.[p.lieu], style: film.style,
       personnages: [...ids].sort().map(id => [id, film.personnages?.[id]]),
       levres: (film.visemes || []).filter(([t]) => t >= p.debut - .1 && t < p.debut + p.duree + .1).map(([t, c]) => [+(t - p.debut).toFixed(3), c]),
       fondu: p.transition === 'fondu' ? { plan: sansDebut(prec), lieu: film.lieux?.[prec?.lieu] } : null,
@@ -189,8 +209,7 @@ function morceaux(dossier) {
 async function rendreMorceau(p, m, threads) {
   const tmp = m.fichier.replace(/\.mp4$/, '.en_cours.mp4');           // jamais un morceau à moitié rendu dans le cache
   const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', BROUILLON ? 'mjpeg' : 'png', '-i', '-',
-    '-c:v', 'libx264', '-preset', opt('preset', 'medium'), '-crf', opt('crf', '16'), '-tune', 'animation', '-pix_fmt', 'yuv420p', '-r', String(fps),
-    '-threads', String(threads), tmp]);
+    ...ENCODAGE, '-r', String(fps), '-threads', String(threads), tmp]);
   const t0 = Date.now();
   for (let k = m.k0; k < m.k1; k++) {
     await p.evaluate(t => window.FILM.rendre(t), k / fps);

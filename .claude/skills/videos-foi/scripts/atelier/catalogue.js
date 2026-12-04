@@ -18,11 +18,16 @@ const NOMS = {
 };
 export const nomme = (id) => NOMS[id] || (id ? id.charAt(0).toUpperCase() + id.slice(1).replace(/_/g, ' ') : '');
 export const joli = (id) => (id || '').replace(/_/g, ' ');      // un nom choisi par l'auteur (un personnage, un lieu)
+const ACCENTS = { jesus: 'Jésus', eve: 'Ève', elie: 'Élie', elisee: 'Élisée', esaie: 'Ésaïe', etienne: 'Étienne', jose: 'José', zachee: 'Zachée', thomas: 'Thomas', noe: 'Noé', moise: 'Moïse', israel: 'Israël', mere: 'Mère', pere: 'Père' };
+export const nomPersonnage = (id) => { const j = joli(id); return ACCENTS[(id || '').toLowerCase()] || j.charAt(0).toUpperCase() + j.slice(1); };
 export const trie = (ids) => [...ids].sort((a, b) => nomme(a).localeCompare(nomme(b), 'fr')).map(x => [x, nomme(x)]);
 
 export const REGISTRES = [['recit', 'Le récit'], ['explication', "L'explication"], ['aujourdhui', 'La vie'], ['invitation', "L'invitation"]];
 export const DOSAGES = [['recit', 'Récit'], ['vie', 'Vie'], ['question', 'Question']];
+export const ANNONCES = { recit: 'un récit de la Bible', vie: 'une situation de la vie', question: 'une question que les gens se posent' };
 export const CADRES = [['ensemble', "Vue d'ensemble"], ['large', 'En pied'], ['moyen', 'À mi-corps'], ['americain', 'Américain'], ['serre', 'Serré'], ['visage', 'Gros plan']];
+// la caméra sur un objet seul (un plan de détail) : la part de l'image qu'il occupe
+export const CADRES_CHOSE = [['detail', 'Tout près'], ['serre', 'Près'], ['moyen', "Avec ce qui l'entoure"], ['large', 'De loin']];
 export const TRANSITIONS = [['', 'Coupe'], ['fondu', 'Fondu'], ['noir', 'Par le noir'], ['blanc', 'Par le blanc']];
 export const HEURES = [['', 'Libre'], ['aube', 'Aube'], ['matin', 'Matin'], ['midi', 'Midi'], ['soir', 'Soir'], ['nuit', 'Nuit'], ['or', 'Or']];
 export const REGARDS = [['', 'Devant soi'], ['camera', 'Nous'], ['ciel', 'Le ciel'], ['sol', 'Le sol']];

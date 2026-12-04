@@ -46,7 +46,7 @@ html,body{margin:0;padding:0;background:#000;overflow:hidden}
 .chiffre .l{font-weight:900;font-size:52px;text-transform:uppercase;letter-spacing:2px;margin-top:10px;text-shadow:0 3px 14px rgba(0,0,0,.6)}
 .carte .filet{width:180px;height:5px;background:#ffd34d;margin:38px auto 22px;border-radius:3px}
 .carte .ref{font-weight:900;font-size:40px;letter-spacing:4px;color:#ffd34d;text-transform:uppercase}
-.titre{position:absolute;left:80px;right:80px;text-align:center;font-weight:900;font-size:84px;line-height:1.05;color:#fffaf0;text-shadow:0 4px 24px rgba(0,0,0,.5)}
+.titre{position:absolute;left:120px;right:120px;text-align:center;font-weight:900;font-size:84px;line-height:1.05;color:#fffaf0;text-shadow:0 4px 24px rgba(0,0,0,.5)}
 .titre .sous{font-weight:800;font-size:40px;color:#ffd34d;margin-top:18px;letter-spacing:3px;text-transform:uppercase}
 .lieu{position:absolute;left:80px;top:250px;font-weight:900;font-size:44px;letter-spacing:3px;color:#fffaf0;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.6)}
 .lieu .barre{display:block;height:6px;background:#ffd34d;margin-bottom:16px;border-radius:3px}
@@ -56,19 +56,29 @@ html,body{margin:0;padding:0;background:#000;overflow:hidden}
 #sous_papier{position:absolute;left:0;top:0;width:1080px;height:1920px;pointer-events:none}
 #grain_illus{display:none;position:absolute;left:0;top:0;width:1080px;height:1920px;background:url(grain.png);mix-blend-mode:overlay;opacity:.13}
 #papier{display:none;position:absolute;inset:0;pointer-events:none;--lueur:#ffd36b}
-.kara{position:absolute;left:80px;right:80px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Fraunces,serif;font-weight:600;line-height:1.12;letter-spacing:-.3px}
-.kara span{display:inline}
+.kara{position:absolute;left:220px;right:220px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Fraunces,serif;font-weight:600;line-height:1.12;letter-spacing:-.3px}
+.kara>div{text-wrap:balance}
+.kara span{display:inline;white-space:nowrap}      /* « au-dessus », « vingt-quatre » : jamais coupés au trait d'union */
 .ruban{position:absolute;display:flex;align-items:center;gap:14px;padding:12px 30px 11px;border-radius:40px;border:2px solid #e9b65c;font-family:Inter,sans-serif;font-weight:800;letter-spacing:4px;text-transform:uppercase;white-space:nowrap;box-shadow:0 6px 16px rgba(5,8,20,.45),0 0 18px rgba(255,211,107,.18)}
 .citation{position:absolute;left:50%;width:840px;box-sizing:border-box;padding:26px 50px 34px;background:linear-gradient(180deg,rgba(20,27,52,.96),rgba(12,16,32,.97));border:2px solid #e9b65c;border-radius:28px;text-align:center;font-family:Fraunces,serif;box-shadow:0 14px 36px rgba(3,5,14,.6),0 0 40px rgba(255,211,107,.15)}
 .citation .en{font-family:Inter,sans-serif;font-weight:800;font-size:24px;letter-spacing:6px;color:#e9b65c;margin:6px 0 16px}
 .citation .q{font-style:italic;font-weight:500;font-size:64px;line-height:1.16;color:#e9b65c}
+.citation .q span{white-space:nowrap}
 .citation .rf{font-family:Inter,sans-serif;font-weight:800;font-size:26px;letter-spacing:6px;color:#e9b65c;margin-top:20px;text-transform:uppercase}
 .tel{position:absolute;background:#141210;border-radius:46px;padding:16px;box-sizing:border-box;box-shadow:0 12px 26px rgba(20,12,6,.5)}
 .tel .ecran{width:100%;height:100%;border-radius:32px;background:#1b2340;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
 .tel .msg{background:#f4ecdc;color:#1b2340;border-radius:22px;padding:22px 24px;font-family:Fraunces,serif;font-weight:600;line-height:1.2;text-align:left;width:100%;box-sizing:border-box;min-height:40%}
+/* une photo reçue : la scène figée (film.js, vignette), la légende en dessous, plus petite */
+.tel .ecran.avec-photo{flex-direction:column;justify-content:flex-end;gap:12px;padding:12px 12px 22px}
+/* le nom de la conversation, en haut ; les messages arrivent en bas, comme dans une vraie conversation */
+.tel .ecran.avec-de{flex-direction:column;justify-content:flex-end;gap:12px}
+.tel .de{margin-bottom:auto;width:100%;padding:10px 0 14px;border-bottom:1px solid rgba(244,236,220,.18);color:#f4ecdc;font-family:Fraunces,serif;font-weight:600;text-align:center}
+.tel .photo{width:100%;border-radius:18px;overflow:hidden;background:#f4ecdc;box-shadow:0 0 0 3px #f4ecdc;transform-origin:50% 60%}
+.tel .photo svg{display:block}
+.tel .avec-photo .msg{min-height:0;padding:12px 16px;border-radius:16px}
 .fin{position:absolute;inset:0;background:radial-gradient(ellipse 90% 60% at 50% 40%,#18203c 0%,#0a0e1c 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;font-family:Fraunces,serif;color:#f4ecdc;text-align:center}
 .fin .ligne{font-family:Inter,sans-serif;font-weight:800;font-size:26px;letter-spacing:8px;text-transform:uppercase;color:#e9b65c;margin-top:10px}
-.fin .grand{font-weight:600;font-size:76px;line-height:1.12;padding:0 80px}
+.fin .grand{font-weight:600;font-size:70px;line-height:1.12;padding:0 220px}
 .fin .petit{font-family:Inter,sans-serif;font-weight:600;font-size:30px;letter-spacing:3px;color:#9aa3bf}
 .etiq{position:absolute;transform:translate(-50%,-100%);background:#fffaf0;color:#1b1626;font-weight:800;font-size:38px;padding:12px 22px;border-radius:16px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 .definition .terme{font-weight:700;font-size:72px;line-height:1.1;color:#fffaf0}

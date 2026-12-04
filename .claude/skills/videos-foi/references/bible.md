@@ -43,7 +43,9 @@ peur. » quand le texte dit qu'il eut peur ; « Imagine… » pour une suppositi
 4e veille = entre 3 h et 6 h du matin ; un collecteur d'impôts travaillait pour Rome) — en cas de doute, chercher
 sur le web et garder la source.
 **Interdit** : une parole de Jésus, de Dieu, d'un ange qui n'est pas dans le texte ; un événement, un miracle ou
-un dialogue inventé ; un motif qui contredit le texte ; fusionner deux récits sans le dire ; changer la fin. Les
+un dialogue inventé ; un motif qui contredit le texte ; fusionner deux récits sans le dire ; changer la fin ; changer
+QUI est là (les onze disciples sur la montagne sont des hommes : une foule mêlée d'enfants et de femmes les trahit —
+`"sexe"`, `"enfants": false` sur la foule). Les
 autres personnages peuvent avoir une réplique brève de narration sans guillemets (« les disciples hurlent de
 peur »), jamais une citation inventée.
 **Les paraboles** (le fils prodigue, le bon Samaritain) sont des histoires racontées par Jésus : on peut les jouer
@@ -51,10 +53,13 @@ peur »), jamais une citation inventée.
 
 ## Le pont (relier à aujourd'hui)
 Une phrase de passage simple (« Ce Jésus-là n'a pas changé. », « Ce qu'il a fait pour elle, il le fait encore. »)
-puis LE verset, en carte `verset`. Il répond à la blessure du début (le fil rouge) : la peur → Ésaïe 41:10 ; la
-honte → Romains 8:1 ; le rejet → Jean 6:37 ; le deuil → Jean 11:25 ; l'épuisement → Matthieu 11:28 ; l'échec →
-Lamentations 3:22-23 ; le doute → Jean 20:29. Banque complète : `formats.md` § 5. Jamais une morale (« la leçon,
-c'est… ») : une promesse de Dieu, dite par sa Parole.
+puis LE verset, en carte `verset`. Il répond à la blessure du début (le fil rouge). **Ce verset se CHERCHE pour cette
+vidéo, jamais dans une table toute faite** (Alexis, 30/11) : partir des mots de la blessure telle que la vit CE
+personnage, chercher dans la Bible (`vf.py bible --chercher "…"`, plusieurs mots, plusieurs essais), lire chaque
+candidat dans son contexte (le chapitre), garder celui qui répond le plus exactement — et pas celui d'une vidéo récente
+(le journal le dit). Pour donner le ton seulement, jamais pour s'en servir comme d'une liste : à la peur, Dieu répond
+souvent par sa présence (« Ne crains rien, car je suis avec toi », Ésaïe 41:10) ; à la honte, par l'absence de
+condamnation (Romains 8:1). Jamais une morale (« la leçon, c'est… ») : une promesse de Dieu, dite par sa Parole.
 
 ## Représenter
 **Jésus** — montré, avec dignité : décrit comme les autres personnages (`moteur-film.md` § 2), tunique claire,

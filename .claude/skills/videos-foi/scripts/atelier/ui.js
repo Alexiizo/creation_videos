@@ -69,7 +69,13 @@ const TRACES = {
   corbeille: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>', copier: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
   retour: '<path d="m11 5-7 7 7 7M4.5 12H20"/>', alerte: '<path d="M12 4 2.8 20h18.4Z"/><path d="M12 10v4.5M12 17.2v.3"/>', ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   dossier: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/>',
-  histoire: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>', reperes: '<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3.5 3"/>', crayon: '<path d="m4 20 1-4.5L16.5 4 20 7.5 8.5 19Z"/>',
+  histoire: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  menu: `<circle cx="5.5" cy="12" r="1.6" ${PLEIN}/><circle cx="12" cy="12" r="1.6" ${PLEIN}/><circle cx="18.5" cy="12" r="1.6" ${PLEIN}/>`,
+  plein: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', note: '<path d="M5 4h14v11l-5 5H5Z"/><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4"/>',
+  importer: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 14.5V19a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4.5"/>', image: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.8"/><path d="m20 15-4.5-4.5L6 20"/>',
+  idee: '<path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-.6c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.5Z"/>', reglages: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  zones: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M15 9v7M9 18h6"/>', telecharger: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/>', clavier: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><path d="M7 10.5h.5M10.5 10.5h.5M14 10.5h.5M17 10.5h.5M8 14h8"/>', reperes: '<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3.5 3"/>', crayon: '<path d="m4 20 1-4.5L16.5 4 20 7.5 8.5 19Z"/>',
+  cible: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', envoyer: '<path d="M4 12h14M13 6.5 18.5 12 13 17.5"/>',
 };
 export const icone = (nom) => dessin(`<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${TRACES[nom] || ''}</g>`, '0 0 24 24', 'icone');
 export const bouton = (texte, action, o = {}) => h('button', { type: 'button', class: 'bouton ' + (o.classe || ''), title: o.titre, 'aria-label': texte ? undefined : o.titre, disabled: !!o.inactif, 'aria-pressed': o.enfonce === undefined ? undefined : String(!!o.enfonce), onclick: action }, o.icone ? icone(o.icone) : null, texte ? h('span', {}, texte) : null);
@@ -81,7 +87,7 @@ function enrobe(libelle, controle, o = {}) {
   return h('div', { class: 'champ ' + (o.classe || '') }, h('label', { for: controle.id }, libelle), controle, o.aide ? h('p', { class: 'aide' }, o.aide) : null);
 }
 export const texte = (libelle, valeur, action, o = {}) => enrobe(libelle, h('input', { type: 'text', value: valeur ?? '', placeholder: o.exemple, maxlength: o.max, spellcheck: o.brut ? 'false' : undefined, onchange: e => action(e.target.value) }), o);
-export const long = (libelle, valeur, action, o = {}) => enrobe(libelle, h('textarea', { rows: o.lignes || 3, placeholder: o.exemple, value: valeur ?? '', oninput: e => o.vif?.(e.target.value), onchange: e => action(e.target.value) }), o);
+export const long = (libelle, valeur, action, o = {}) => enrobe(libelle, h('textarea', { rows: o.lignes || 3, placeholder: o.exemple, value: valeur ?? '', spellcheck: 'true', lang: 'fr', oninput: e => o.vif?.(e.target.value), onchange: e => action(e.target.value) }), o);
 export const nombre = (libelle, valeur, action, o = {}) => enrobe(libelle, h('input', { type: 'number', value: valeur ?? '', step: o.pas ?? 1, min: o.min, max: o.max, placeholder: o.exemple, onchange: e => action(e.target.value === '' ? undefined : Number(e.target.value)) }), o);
 export const choix = (libelle, valeur, options, action, o = {}) => {
   const liste = options.map(x => Array.isArray(x) ? x : [x, x]);
@@ -131,3 +137,14 @@ export async function copier(t, quoi) {
   try { await navigator.clipboard.writeText(t); avis(`${quoi} : copié`); } catch { avis('Copie impossible : sélectionne le texte et fais Ctrl+C', { genre: 'erreur' }); }
 }
 export const pluriel = (n, un, des) => `${n} ${n > 1 ? des : un}`;
+export const nombreFr = (n) => Math.round(n).toLocaleString('fr-FR').replace(/ /g, ' ');      // (Fraunces n'a pas l'espace fine : une espace insécable)
+export const dateFr = (s, o = { dateStyle: 'long' }) => new Date(s * 1000).toLocaleString('fr-FR', o);
+// un menu de quelques actions, sous un bouton (Échap ou un clic ailleurs le referment)
+export function menu(titre, actions) {
+  const liste = h('div', { class: 'menu-liste', role: 'menu', hidden: true }), fermer = () => { liste.hidden = true; bt.setAttribute('aria-expanded', 'false'); removeEventListener('pointerdown', dehors, true); };
+  const dehors = (e) => { if (!el.contains(e.target)) fermer(); };
+  const bt = h('button', { type: 'button', class: 'bouton discret', title: titre, 'aria-label': titre, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => { e.preventDefault(); e.stopPropagation(); if (!liste.hidden) { fermer(); return; } liste.hidden = false; bt.setAttribute('aria-expanded', 'true'); addEventListener('pointerdown', dehors, true); liste.querySelector('button')?.focus(); } }, icone('menu'));
+  liste.append(...actions.filter(Boolean).map(([nom, action, o = {}]) => h('button', { type: 'button', role: 'menuitem', class: 'menu-choix' + (o.danger ? ' danger' : ''), onclick: (e) => { e.preventDefault(); e.stopPropagation(); fermer(); action(); } }, o.icone ? icone(o.icone) : null, h('span', {}, nom))));
+  const el = h('div', { class: 'menu', onkeydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); fermer(); bt.focus(); } } }, bt, liste);
+  return el;
+}

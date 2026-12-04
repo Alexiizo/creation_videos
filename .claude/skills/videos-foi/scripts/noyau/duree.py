@@ -139,80 +139,117 @@ def silences(chemin, seuil=-36, mini=.22):
     return sil, dur
 
 
+PAUSE_MINI, SEUIL_PAUSE = .12, 10 ** (-36 / 20)      # une pause dans une phrase : au moins 0,12 s sous −36 dB
+
+
+def pauses_voix(x):
+    """Les pauses à l'intérieur d'une voix ([(début, fin)] en secondes depuis son début) : elles calent les mots qui suivent
+    une ponctuation (mots.temps_mots)."""
+    import numpy as np
+    from noyau import audio as AU
+    pas = int(.01 * AU.SR)
+    k = len(x) // pas
+    if k < 3:
+        return []
+    silence = np.sqrt(np.mean(x[:k * pas].reshape(k, pas) ** 2, axis=1)) < SEUIL_PAUSE
+    out, i = [], 0
+    while i < k:
+        j = i
+        while j < k and silence[j]:
+            j += 1
+        if j > i and i > 0 and j < k and (j - i) * .01 >= PAUSE_MINI:
+            out.append((round(i * .01, 3), round(j * .01, 3)))
+        i = max(j, i + 1)
+    return out
+
+
+PAUSE_BONUS = 4.0          # une pause plus longue est un peu plus probablement un changement de plan (par seconde de pause)
+ECART_DUREE, ECART_FIXE = .2, .25      # tolérance sur la durée d'un plan : 20 % de ce que demande son texte, + 0,25 s
+DOUTE = 2.5                # au-delà de cet écart (en tolérances), un plan est signalé : à écouter
+
+
+def poids_texte(texte):
+    """Le temps que demande un texte, en unités de lettre : les lettres, et les pauses que font sa ponctuation."""
+    t = TX.nettoyer(texte)
+    return len(t) + 7 * len(re.findall(r"[.!?…:;](?=\s)", t)) + 3 * t.count(",") + 2
+
+
+def _coupes(cands, parle_debut, parle_fin, poids):
+    """Les coupes (une pause entre deux plans parlés, parmi les pauses détectées) qui donnent à CHAQUE plan la durée que
+    demande son texte au débit de cette voix. Vu le 29/11 sur une voix faite sur le site d'ElevenLabs : les pauses voulues
+    entre les phrases n'y sont pas plus longues que celles d'un point au milieu d'un plan — la longueur d'une pause ne
+    départage presque rien, la durée de chaque plan si. Renvoie (coupes, rangs des morceaux dont la durée est douteuse)."""
+    K, M = len(poids) - 1, len(cands)
+    if K <= 0:
+        return [], []
+    moy = sum(b - a for a, b in cands) / M
+    T = parle_fin - parle_debut - K * moy               # le temps parlé, sans les pauses entre les plans
+    attendu = [T * p / sum(poids) for p in poids]
+    ecart = [ECART_DUREE * e + ECART_FIXE for e in attendu]
+    seg = lambda k, d0, d1: ((d1 - d0 - attendu[k]) / ecart[k]) ** 2
+    INF = float("inf")
+    cout, prev = [[INF] * M for _ in range(K)], [[-1] * M for _ in range(K)]
+    for j, (a, b) in enumerate(cands):
+        cout[0][j] = seg(0, parle_debut, a) - PAUSE_BONUS * (b - a)
+    for k in range(1, K):
+        for j, (a, b) in enumerate(cands):
+            for jj in range(j):
+                c = cout[k - 1][jj] + seg(k, cands[jj][1], a) - PAUSE_BONUS * (b - a)
+                if c < cout[k][j]:
+                    cout[k][j], prev[k][j] = c, jj
+    j = min(range(M), key=lambda jj: cout[K - 1][jj] + seg(K, cands[jj][1], parle_fin))
+    choix = []
+    for k in range(K - 1, -1, -1):
+        choix.append(j)
+        j = prev[k][j]
+    coupes = [cands[j] for j in reversed(choix)]
+    bornes = [parle_debut] + [x for a, b in coupes for x in (a, b)] + [parle_fin]
+    doutes = [abs(bornes[2 * k + 1] - bornes[2 * k] - attendu[k]) / ecart[k] for k in range(K + 1)]
+    return coupes, [k for k, x in enumerate(doutes) if x > DOUTE]
+
+
 def synchroniser(ep, chemin_voix):
-    """Découpe la voix en un morceau par scène parlée en choisissant les meilleures pauses, puis recale."""
+    """Découpe une voix complète en un morceau par scène parlée (_coupes), puis recale."""
     sil, dur = silences(chemin_voix)
     parle_debut = sil[0][1] if sil and sil[0][0] < .05 else 0.0
     parle_fin = sil[-1][0] if sil and sil[-1][1] >= dur - .05 else dur
     idx = [i for i, s in enumerate(ep["scenes"]) if mots(s) > 0]
-    N = len(idx)
-    poids = [len(TX.nettoyer(ep["scenes"][i]["texte"])) + 8 for i in idx]
-    tot = sum(poids)
-    T = parle_fin - parle_debut
-    attendu = []
-    acc = 0
-    for p in poids[:-1]:
-        acc += p
-        attendu.append(parle_debut + T * acc / tot)
+    poids = [poids_texte(ep["scenes"][i]["texte"]) for i in idx]
     cands = [(a, b) for (a, b) in sil if a > parle_debut + .05 and b < parle_fin - .05]
-    notes = []
-    K = N - 1
-    durees = sorted((b - a for a, b in cands), reverse=True)
-    if K <= 0:
-        coupes = []
-    elif len(cands) >= K and (len(cands) == K or durees[K - 1] - durees[K] > .15):
-        # cas idéal : exactement K pauses nettement plus longues que les autres = les changements de paragraphe
-        seuil = durees[K - 1]
-        coupes = [(a, b) for (a, b) in cands if b - a >= seuil][:K]
-    elif len(cands) >= K:
-        # programmation dynamique : coupes ordonnées, proches de l'attendu, préférant les longues pauses
-        M = len(cands)
-        INF = 1e9
-        cout = [[INF] * M for _ in range(K)]
-        prev = [[-1] * M for _ in range(K)]
-        for k in range(K):
-            for j in range(M):
-                a, b = cands[j]
-                c = .3 * abs((a + b) / 2 - attendu[k]) - 3.0 * (b - a)   # les pauses longues = changements de paragraphe
-                if k == 0:
-                    cout[k][j] = c
-                else:
-                    best, bi = INF, -1
-                    for jj in range(j):
-                        if cout[k - 1][jj] < best:
-                            best, bi = cout[k - 1][jj], jj
-                    if bi >= 0:
-                        cout[k][j] = best + c
-                        prev[k][j] = bi
-        j = min(range(M), key=lambda jj: cout[K - 1][jj])
-        choix = []
-        for k in range(K - 1, -1, -1):
-            choix.append(j)
-            j = prev[k][j]
-        choix.reverse()
-        coupes = [cands[j] for j in choix]
+    notes, K = [], len(idx) - 1
     if K > 0 and len(cands) >= K:
-        ecarts = [abs((a + b) / 2 - e) for (a, b), e in zip(coupes, attendu)]
-        if max(ecarts) > 3.5:
-            notes.append("Synchro incertaine : vérifier que chaque scène du JSON correspond bien à un paragraphe lu.")
+        coupes, douteux = _coupes(cands, parle_debut, parle_fin, poids)
+        if douteux:
+            plans = ", ".join(str(idx[k] + 1) for k in douteux)
+            notes.append(f"Synchro incertaine (plan{'s' if len(douteux) > 1 else ''} {plans}) : sa durée ne correspond pas à son "
+                         "texte — écoute-le, et vérifie que la voix lit bien chaque plan, dans l'ordre, sans phrase en plus ou en moins.")
     elif K > 0:
         notes.append(f"Seulement {len(cands)} pauses détectées pour {K} coupes : découpe proportionnelle au texte. "
                      "Pour une synchro parfaite, régénère la voix avec une vraie pause entre chaque paragraphe.")
-        coupes = [(e - .01, e + .01) for e in attendu]
+        T, acc, coupes = parle_fin - parle_debut, 0, []
+        for p in poids[:-1]:
+            acc += p
+            e = parle_debut + T * acc / sum(poids)
+            coupes.append((e - .01, e + .01))
+    else:
+        coupes = []
     morceaux = []
     d0 = parle_debut
     for (a, b) in coupes:
         morceaux.append((max(0, d0 - .03), a + .05))
         d0 = b
     morceaux.append((max(0, d0 - .03), min(dur, parle_fin + .08)))
+    from noyau import audio as AU
+    voix = AU.charger_audio(chemin_voix)
     vl = [0.0] * len(ep["scenes"])
-    src = [None] * len(ep["scenes"])
+    src, pauses = [None] * len(ep["scenes"]), [[] for _ in ep["scenes"]]
     for i, (a, b) in zip(idx, morceaux):
         vl[i] = b - a
         src[i] = (a, b)
+        pauses[i] = pauses_voix(voix[int(a * AU.SR):int(b * AU.SR)])
     timings, total, n2 = _ajuster(ep["scenes"], vl)
-    for tm, s in zip(timings, src):
-        tm["voix_src"] = s
+    for tm, s, ps in zip(timings, src, pauses):
+        tm["voix_src"], tm["pauses"] = s, ps
     return timings, total, notes + n2
 
 
@@ -224,6 +261,7 @@ def synchroniser_plans(ep, fichiers, sortie_wav):
     from noyau import audio as AU
     SR = AU.SR
     morceaux, src, vl, pos = [], [None] * len(ep["scenes"]), [0.0] * len(ep["scenes"]), 0.0
+    pauses = [[] for _ in ep["scenes"]]
     blanc = np.zeros(int(SR * .5), np.float32)
     notes = []
     for i, s in enumerate(ep["scenes"]):
@@ -242,12 +280,13 @@ def synchroniser_plans(ep, fichiers, sortie_wav):
         morceaux += [x, blanc]
         src[i] = (pos, pos + len(x) / SR)
         vl[i] = len(x) / SR
+        pauses[i] = pauses_voix(x)
         pos += (len(x) + len(blanc)) / SR
     voix = np.concatenate(morceaux) if morceaux else np.zeros(SR, np.float32)
     AU._ecrire_wav(sortie_wav, np.stack([voix, voix], 1))
     timings, total, n2 = _ajuster(ep["scenes"], vl)
-    for tm, s_ in zip(timings, src):
-        tm["voix_src"] = s_
+    for tm, s_, ps in zip(timings, src, pauses):
+        tm["voix_src"], tm["pauses"] = s_, ps
     return timings, total, notes + n2
 
 
@@ -280,6 +319,3 @@ def texte_voix(ep, balises=False):
         txt = sep.join(pt)
         blocs.append(f"===== PARTIE {i}/{len(parties)} ({len(txt)} caractères) — une conversion, un fichier =====\n\n{txt}")
     return "\n\n\n".join(blocs)
-
-
-# ----------------------------------------------------------------------------- plan audio

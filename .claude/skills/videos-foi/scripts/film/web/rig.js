@@ -158,7 +158,9 @@
     telephone: { cible_av: 'telephone', main_av: 'tient', paume_av: 110, cou: 24, tete_tourne: -6, epaule_ar: 10, coude_ar: 30 },
     appel: { cible_av: 'oreille', main_av: 'tient', paume_av: 170 },
     ecoute: { cou: 8, tete_cote: 6 },
-    enseigne: { vue: 45, epaule_av: 58, ecart_av: 18, coude_av: 46, main_av: 'ouverte', paume_av: 80, epaule_ar: 10, coude_ar: 22 },
+    // enseigner : la main ouverte, paume vers le ciel, sortie de la silhouette (elle se lit sur le fond) ; l'autre bras s'ouvre
+    // un peu (03/12 : l'ancien bras tendu à plat, paume en bas, disait « stop » ou « calme-toi »)
+    enseigne: { vue: 45, epaule_av: 40, ecart_av: 45, coude_av: 40, main_av: 'ouverte', paume_av: 165, epaule_ar: 16, ecart_ar: 16, coude_ar: 34 },
     // la main qui bénit est celle du côté lointain, à hauteur d'épaule (l'autre passait devant la bouche)
     benit: { vue: 42, epaule_ar: 72, ecart_ar: 40, coude_ar: 78, main_ar: 'benit', paume_ar: 90, penche: -2, epaule_av: 8, coude_av: 24, ecart_av: 8 },
     accueille: { epaule_av: 52, ecart_av: 36, coude_av: 22, epaule_ar: 34, ecart_ar: 44, coude_ar: 26, main_av: 'ouverte', main_ar: 'ouverte', paume_av: 80, paume_ar: 80 },

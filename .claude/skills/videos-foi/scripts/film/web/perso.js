@@ -31,6 +31,18 @@
     soulage: { oeil: .7, sour_h: .1, sour_a: 8, bouche: .55, ouvre: .1, plisse: .3 },
     tendre: { oeil: .85, sour_h: .12, sour_a: 6, bouche: .6, ouvre: 0, plisse: .25 },
   };
+  // un visage sur mesure : {base: "triste", bouche: .2, sour_a: 10…} — chaque réglage reste dans ce qu'un visage sait faire
+  // (des yeux ouverts au-delà de 1,4 ou une bouche courbée au-delà de 1 ne sont plus un visage, ce sont des défauts)
+  const REGLAGES_VISAGE = { oeil: [0, 1.4], paupiere: [0, .55], sour_h: [-.3, .6], sour_a: [-25, 25], bouche: [-1, 1], ouvre: [0, .9], plisse: [0, .8],
+    pupille: [.55, 1.2], regard_y: [-1, 1], rond: [0, 1], dents: [0, 1], larmes: [0, 1], rougit: [0, 1], ferme_doux: [0, 1], etoiles: [0, 1] };
+  // ce qu'on tient ou porte, construit sur mesure ({pieces}) : en SVG (construire.js, chargé après ce module)
+  const enSvg = (t) => (t && t.pieces && G.MONDE?.construction ? G.MONDE.construction.commeSvg(t) : t);
+  function visageDe(v) {
+    if (!v || typeof v !== 'object') return Object.assign({}, VISAGES.neutre, VISAGES[v] || {});
+    const out = Object.assign({}, VISAGES.neutre, VISAGES[v.base] || {});
+    for (const [k, [a, b]] of Object.entries(REGLAGES_VISAGE)) if (typeof v[k] === 'number') out[k] = B.clamp(v[k], a, b);
+    return out;
+  }
   const BRAS_LEVE = -.72;            // hauteur de la direction du bras (−1 : il pend) au-delà de laquelle il est levé
   const VUE_ASSIS_MIN = 25;          // degrés : une personne assise se montre au moins de trois-quarts
   const TELEPHONE = { l: 2.5, h: 5.0, e: .45, centre: 5.6, recul: 1.3 };      // u : demi-largeur, demi-hauteur, demi-épaisseur ; où il est tenu
@@ -61,9 +73,11 @@
       ? (d) => `<g clip-path="url(#${tete.idV})"><path d="${d}" transform="translate(${f(-ctx.lumiere[0] * 1.6 * u)},${f(1.1 * u)})" fill="${B.teinte(M.peau, '#4a1d1a', .6)}" opacity=".55" filter="${pe.flou(.7 * u)}"/></g>` : null;
     const tenu = (k) => k === 'av' ? (opts.tient !== undefined ? opts.tient : M.tient) : (opts.tient_ar !== undefined ? opts.tient_ar : M.tient_ar);
     const objet = (K2, k, b, W, g) => {
-      const t = tenu(k), accs = M.accessoires.filter(x => x.os === 'main_' + k);
+      const t = enSvg(tenu(k)), accs = M.accessoires.filter(x => x.os === 'main_' + k).map(enSvg);
       let avant = '', apres = '';
-      const poser = (o, ac) => { apres += `<g transform="${F.matrice(pr, o, g.cote, mul(g.h, -1))}"><g transform="translate(${f((ac.x || 0) * u)},${f((ac.y || 0) * u)}) rotate(${f(ac.rot || 0)}) scale(${f((ac.echelle || 1) * u / 4.7)})">${ac.svg}</g></g>`; };
+      // un objet suit l'axe de la main (un téléphone, un pinceau) ; "droit" : il reste debout quoi que fasse le poignet (une
+      // tasse pleine, une lanterne, une bougie)
+      const poser = (o, ac) => { const [px, py] = pr(o), repere = ac.droit ? `translate(${f(px)},${f(py)})` : F.matrice(pr, o, g.cote, mul(g.h, -1)); apres += `<g transform="${repere}"><g transform="translate(${f((ac.x || 0) * u)},${f((ac.y || 0) * u)}) rotate(${f(ac.rot || 0)}) scale(${f((ac.echelle || 1) * u / 4.7)})">${ac.svg}</g></g>`; };
       // des mains jointes (la prière) ne tiennent rien ; un téléphone se tient, il ne se serre pas dans un poing
       if (t === 'telephone' && ['tient', 'telephone'].includes(b.main)) {
         const o = telephone(K, g, opts.ecran || '#cfe3ff');
@@ -92,7 +106,7 @@
     for (const k of ['ar', 'av']) if (bras[k].arriere && (k === 'ar' || !opts.bras_devant)) ajoute(bras[k].z2, bras[k].arriere());
     const ordre = groupes.map(g => g.z);
     for (const k of ['ar', 'av']) if (bras[k].avant && bras[k].z2 > bras[k].z && (k === 'ar' || !opts.bras_devant) && ordre.some(z => z > bras[k].z && z < bras[k].z2)) ajoute(bras[k].z2, bras[k].avant());
-    for (const ac of M.accessoires.filter(x => ['torse', 'bassin', 'dos'].includes(x.os))) {
+    for (const ac of M.accessoires.filter(x => ['torse', 'bassin', 'dos'].includes(x.os)).map(enSvg)) {
       const o = ac.os === 'torse' ? add(P.poitrine, app(S.T, [0, 2 * u, 5.6 * u])) : ac.os === 'dos' ? add(P.poitrine, app(S.T, [0, 0, -6 * u])) : add(P.O, app(S.Pf, [0, 0, 6 * u]));
       ajoute(K.Z(o) + .1, `<g transform="${F.matrice(pr, o, ac.os === 'dos' ? mul(S.T.x, -1) : S.T.x, mul(S.T.y, -1))}"><g transform="translate(${f((ac.x || 0) * u)},${f((ac.y || 0) * u)}) rotate(${f(ac.rot || 0)}) scale(${f((ac.echelle || 1) * u / 4.7)})">${ac.svg}</g></g>`);
     }
@@ -343,7 +357,7 @@
   function etat(A, t) {
     const acts = A.actions, sd = A.seed;
     const { i, S, x, y } = corps(A, t);
-    const v = enCouches(A, i, t, j => Object.assign({}, VISAGES.neutre, VISAGES[herite(acts, j, 'visage', 'neutre')] || {}), T_VISAGE);
+    const v = enCouches(A, i, t, j => visageDe(herite(acts, j, 'visage', 'neutre')), T_VISAGE);
     const rx = reaction(A, t);                       // au mot appuyé : les sourcils montent (ou se froncent de peine)
     if (rx) { if (NEGATIVES.includes(herite(acts, i, 'visage', 'neutre'))) v.sour_a = (v.sour_a || 0) + rx * 7; else v.sour_h = (v.sour_h || 0) + rx * .22; }
     const regard = enCouches(A, i, t, j => {
@@ -418,5 +432,5 @@
     return rendre(A, opts.t ?? 1, { lumiere: opts.lumiere ?? -1, ombre: opts.ombre, style: opts.style });
   }
 
-  G.PERSO = { modele: RIG.modele, rendre, poser, POSES: RIG.POSES, VISAGES, VISEMES: G.TETE.VISEMES, CYCLES, etat, dessiner, dureeTransition, secondaire };
+  G.PERSO = { visageDe, REGLAGES_VISAGE, modele: RIG.modele, rendre, poser, POSES: RIG.POSES, VISAGES, VISEMES: G.TETE.VISEMES, CYCLES, etat, dessiner, dureeTransition, secondaire };
 })(typeof window !== 'undefined' ? window : globalThis);

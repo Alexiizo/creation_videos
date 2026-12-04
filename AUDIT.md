@@ -390,3 +390,197 @@ regardées une à une, puis figées ; référence de l'exemple refaite après av
 
 **Ce qui n'est PAS prouvé par moi** : la vraie voix ElevenLabs et l'écoute (Alexis) ; l'usage réel de l'atelier par Alexis
 (les parcours sont testés par un navigateur automatique, pas par lui) ; « écrire 2× plus vite » (à mesurer sur son temps).
+
+### 26/11 (suite) — l'atelier pour le vrai travail
+Demandé par Alexis : « des petites améliorations… supprimer des vidéos… tout ce dont je pourrais avoir besoin ».
+
+| Besoin | Ce qui existe maintenant | Preuve |
+|---|---|---|
+| Supprimer sans regret | corbeille (`videos/.corbeille/`), « Annuler » aussitôt, « Remettre », « Vider » confirmé ; refusé pendant une commande sur la vidéo | test serveur (nom repris → « -2 », chemins piégés refusés), parcours navigateur |
+| Partir d'une vidéo existante | Dupliquer (sans voix, rendus, publication) ; dupliquer un plan | tests |
+| Retrouver une vidéo | recherche, filtres À finir / Prêtes / Publiées, état sur chaque arche | capture |
+| Garder ses idées | carnet `videos/idees.json` → « En faire une vidéo » (la demande à Claude contient l'idée) | test |
+| Dire à Claude ce qui ne va pas | « Note pour Claude » par plan, « Copier la demande », alerte du vérificateur tant qu'elle reste | tests, parcours |
+| Une phrase ratée | voix par plan : écouter, refaire celle-là, importer sa propre voix (mp3/wav/m4a → mp3) ; jamais remplacée ni repayée par `vf.py voix` | test avec ElevenLabs simulé ; témoin : sans la protection, la voix importée était refaite |
+| Savoir ce que coûte la voix | la confirmation dit les caractères ET ce qu'il reste sur le compte (clé lue dans `.env`, envoyée seulement à ElevenLabs) | test sans clé |
+| Attendre un rendu | jauge plans faits / à faire, titre de l'onglet et notification à la fin | journal |
+| Poster | télécharger le MP4, image de couverture prise dans le MP4, après la publication : date, lien, chiffres, leçon | tests (ffmpeg) |
+| Voir comme sur TikTok | zones cachées par l'application (Z), plein écran (F), raccourcis (?) | parcours |
+| Installation | « État de l'outil » = `vf.py docteur` ; relancer l'atelier déjà ouvert rouvre l'onglet au lieu d'une erreur | tests |
+| Un fichier audio abîmé | refusé à l'import ; dans une vidéo, il est nommé au lieu de faire planter la liste | test |
+
+**Trouvé en chemin, corrigé pour toutes les vidéos** : le texte dit passait sous les boutons de TikTok dans 58 plans sur les six
+vidéos (nouveau contrôle, puis colonne x 140 → 940, lignes équilibrées, petits mots liés au suivant) → 0 alerte, les 254 phrases
+regardées.
+
+**Mesuré à la fin** : 66 tests au vert (dont le parcours dans un vrai navigateur) ; 6 vidéos à 0 alerte ; référence de l'exemple
+refaite après avoir regardé la comparaison (seul le texte a changé).
+
+### 26/11 (soir) — l'atelier relié à Claude
+Demandé par Alexis : que l'outil soit connecté à ce que fait Claude, sans relancer, et que Claude ait accès en temps réel à ce
+qu'il fait dans l'atelier.
+
+| Sens | Ce qui existe | Preuve |
+|---|---|---|
+| Alexis → Claude | la page écrit `videos/.atelier/session.json` (vidéo, onglet, plan, instant, sélection, saisie en cours, fenêtre ouverte), le journal de ses gestes, la dernière commande ; un hook donne `vf.py session --court` à Claude à chaque message ; `vf.py vue` rend l'image exacte en 3 s | parcours réel sur une copie : accueil → plan 7 → note en cours de frappe → note enregistrée, chaque étape lue par `vf.py session` ; tests (session, inactif, oublié, journal borné, commande notée) |
+| Claude → Alexis | `video.json` suivi en direct (déjà) ; l'accueil suit les vidéos créées, changées, supprimées ; le code de la page changé → rechargement tout seul, retour au même plan et au même instant ; le code du serveur changé → relance par `vf.py interface`, même jeton, jamais pendant une commande | copie : CSS changé → page rechargée sur « Plan 7 » ; `livrables.py` touché → nouveau processus, même jeton ; test de la relance qui attend la fin d'une commande |
+
+Vérifié en passant : une vidéo neuve fabrique bien son son dans l'atelier (6,8 s la première fois) ; l'erreur vue dans les tests
+venait du test qui effaçait son dossier pendant la composition (corrigé). 74 tests au vert.
+
+### 26/11 (soir) — l'atelier trouve les idées
+Remarque d'Alexis : l'outil doit lui proposer, voire lui trouver, les idées de vidéos. Fait : « Me proposer des idées » dans
+l'atelier (`vf.py idees`, `scripts/idees.py`) appelle Claude Code en ligne de commande (forfait d'Alexis, lecture et web
+seulement) avec ce qui est fait et ses chiffres, le carnet, les idées écartées, le calendrier calculé (Pâques de Meeus :
+2024 → 2027 justes ; Avent 2026 : 29/11) ; il propose 6 idées (2 par dosage) ; chaque passage et verset clé est vérifié dans
+la Segond. Premier essai réel : 6 idées en 3 min 06, toutes vérifiées, situations concrètes, sources citées (Crédoc,
+L'Étudiant, Ipsos, Aleteia). Tests : serveur, vérification biblique (passage inventé écarté, lien non web retiré), lecture
+de la réponse, calendrier, parcours dans le navigateur (chercher, écrire pendant la recherche, écarter, garder, en faire une
+vidéo). Garde-fou ajouté : la page ne se recharge plus sur un code qui ne se lit pas (une faute de frappe a cassé l'accueil
+une minute pendant ce travail).
+
+### 27/11 — Claude dans l'atelier
+Demande d'Alexis : « que ça fasse tout », puis un outil intuitif et précis pour corriger une vidéo, relié à son Claude local.
+Fait : l'onglet Claude de chaque vidéo (`scripts/assistant.py`, `atelier/claude.js`) — la demande part avec le plan,
+l'instant, ce qui est choisi et l'endroit montré sur l'image (figée, entourée d'or) ; chaque étape en direct ; la vidéo
+change sous ses yeux ; « Revenir à avant », Ctrl+Z, « Arrêter » ; la conversation continue (`--resume`) ; « Créer et
+laisser Claude l'écrire » depuis l'accueil. Sécurité : `claude -p` héritait du « tout autoriser » d'Alexis (essai : il
+écrivait hors de la vidéo et lançait n'importe quoi, aucun refus) ; `noyau/claude.py` impose `--permission-mode dontAsk`
+avec une liste blanche par vidéo — témoins : autre fichier, `..`, autre vidéo, `a ; b` tous refusés ; la recherche d'idées
+passe par le même confinement. Pendant que Claude travaille, le serveur refuse toute écriture sur la vidéo (423) et ne se
+relance pas. Garde-fou de la page : elle ne se recharge plus si un module importe une fonction qui n'existe pas (node
+--check ne le voyait pas). Défauts trouvés en regardant les captures et corrigés : un champ refusé gardait son texte,
+l'accueil du panneau ne s'affichait pas, un clic sur « Arrêter » se perdait (bouton refait chaque seconde), « Arrêter »
+pendant la prise d'image n'arrêtait rien, un avis couvrait « Envoyer », la limite du forfait s'affichait en anglais.
+Tests : 13 côté serveur avec un faux Claude (`tests/faux_claude.py`), le parcours dans le navigateur (montrer, demander,
+étapes, la page suit, revenir, verrou, arrêter).
+Essais réels (banc isolé, le vrai Claude d'Alexis) : 1) « le garçon est trop petit ici » en montrant Théo → 1 min 06,
+13 tours : il a regardé l'image entourée, rapproché la caméra du plan 1 (zoom 1,2 puis 1,06), vérifié (100/100), regardé
+l'aperçu ; seul video.json changé. 2) « Créer et laisser Claude l'écrire » (« Quand tu n'arrives plus à prier », question,
+Romains 8:26-27) → 25 min : 20 plans, 90 s, 4 personnages, 6 lieux, 4 citations vérifiées mot pour mot, Jésus seulement
+avec Matthieu 6:8, 100/100, livrables écrits ; 40 images d'aperçu sans alerte. Rien n'a été écrit hors de la vidéo
+(témoin intact). Le premier essai, la veille, avait buté sur la limite hebdomadaire du forfait : le message est traduit.
+
+### 28/11 — rien ne se perd (limite du forfait, atelier fermé, coupure)
+Demande d'Alexis : qu'une création coupée par la limite du forfait ou par la fermeture de l'outil reprenne EXACTEMENT où
+elle en était. Vérifié d'abord avec le vrai Claude : coupé net en pleine commande, `claude -p --resume` sur la même session
+n'a pas refait l'étape faite, a relancé la commande coupée, puis fini. Fait : Claude tourne détaché (sa propre console
+invisible, son propre groupe) et écrit son flux dans `videos/<nom>/.atelier/claude/flux-*.jsonl` ; l'atelier le relit au fil
+de l'eau, le retrouve au redémarrage (pid + heure de départ : jamais confondu avec un autre programme) et rattrape ce qu'il a
+fait entre-temps ; coupé ou limité, la demande est EN PAUSE ; « Reprendre » (ou tout seul à l'heure du renouvellement,
+lue dans « resets 7pm (Europe/Paris) ») relance la même conversation. Défauts trouvés en chemin : un fil au même nom était
+relu comme le sien (ouvert en ajout ; désormais neuf à chaque passage) ; une vérification partie juste avant de quitter une
+vidéo répondait 404 si on la mettait aussitôt à la corbeille (le 404 intermittent du parcours de test : la page ne
+redemande plus rien d'une vidéo quittée). Sécurité revérifiée : les commandes de simple lecture que Claude Code laisse passer
+ne lisent pas `.env` (bloqué par les règles, essai technique). Tests : limite puis reprise, reprise tout seul (ni avant
+l'heure, ni s'il ne le veut pas), atelier rouvert pendant qu'il travaille, atelier rouvert après qu'il a fini, coupure puis
+reprise, heures de renouvellement ; parcours navigateur (la pause se voit, se règle, se reprend).
+
+### 29/11 — plus aucun son fabriqué
+Retour d'Alexis : la musique composée et les bruitages synthétisés sont mauvais. Fait : retirés partout (la musique
+composée `noyau/musique.py`, le souffle / pop / carillon du montage, les ambiances et bruitages de l'ancien format,
+l'étape « vrai piano » des installateurs et de `docteur`). Le MP4 porte la voix seule ; la musique est un VRAI morceau :
+ajouté dans TikTok en publiant (rappel dans « Publier » : son original 100 %, morceau 10–15 %), ou importé dans
+l'atelier (en haut du Texte : converti en `musique.mp3` stéréo, mixé sous la voix avec fondus, bouclé s'il est court,
+plus bas quand on parle ; volume réglable ; s'entend aussitôt dans la scène). Pas de banque de bruitages externe :
+Claude ne peut pas écouter pour choisir, et pour une vidéo qui enseigne mieux vaut aucun bruitage qu'un mauvais. Défaut
+trouvé par les tests : un morceau de moins de 4 s ne se bouclait pas (raccord adapté à sa longueur). Incident : un octet
+nul glissé dans `atelier.py` pendant cette retouche a fermé l'atelier ouvert d'Alexis (relancé sur un code qui ne
+démarrait pas) ; désormais l'atelier n'accepte de se relancer que si son nouveau code démarre (test témoin).
+
+### 29/11 — la voix, avec une clé et un compte comme ceux d'Alexis
+Trois refus d'ElevenLabs en chemin, chacun traduit et vérifié avec sa vraie clé (lectures gratuites seulement) : l'identifiant
+de la clé collé à la place de la clé (« sk_… ») ; l'accès « Utilisateur » manquant, qui ne sert qu'à afficher les crédits (il
+ne bloque plus rien) ; le forfait gratuit, qui n'autorise pas les voix de la bibliothèque (« Guillaume ») par l'API. Ajouts :
+« État de l'outil » essaie vraiment la clé ; la bonne voix parmi plusieurs « Guillaume » (le compte avait « Narration and
+voiceover » avant « Narrator ») ; « Importer la voix complète » (voix faite sur le site d'un seul coup, découpée sur ses pauses,
+un morceau par plan, jamais repayée) et `vf.py voix --importer`. Tests : refus traduits, choix de la voix, découpe d'une voix
+complète (chaque plan a son morceau, plus rien à payer).
+
+### 29/11 — un outil où l'on ne se perd plus, et des sous-titres calés
+Retour d'Alexis : la barre d'étapes n'était pas logique (la première n'était jamais verte), il se perdait ; et avec sa voix
+faite sur le site, les sous-titres étaient parfois décalés.
+- **Sous-titres** : cause trouvée sur son vrai fichier — le site d'ElevenLabs ignore les pauses demandées entre les plans ;
+  la découpe prenait les plus longues pauses et donnait à deux plans le son du voisin (33 et 43 caractères/s). Désormais la
+  découpe cherche les coupes qui donnent à CHAQUE plan la durée que demande son texte (`duree._coupes`, programmation
+  dynamique), et dans un plan chaque mot qui suit une ponctuation s'allume quand la voix reprend vraiment (`mots.temps_mots`
+  avec les pauses mesurées ; avant : jusqu'à 0,65 s d'écart). Un plan douteux est NOMMÉ (« Synchro incertaine (plan 2) »).
+  La voix de v01 a été redécoupée (l'ancienne découpe gardée à part). Témoins : découpe, mot après une ponctuation, phrase
+  oubliée.
+- **La barre** : Texte → Voix → Vidéo → Publiée (verte = faite, dorée = la prochaine, un mot d'état dessous) et un seul
+  bouton doré pour la prochaine chose à faire ; « Créer la vidéo » (`vf.py finir`) enchaîne images contrôlées → MP4 →
+  textes de publication et s'arrête sur une image à revoir pour proposer « Faire corriger par Claude ». Outils rares dans
+  « Plus », journal replié (« Détails »). Parcours vérifié dans un vrai navigateur, de la vidéo vide à la vidéo créée.
+- **Défauts trouvés en le faisant pour de vrai** : un brouillon sans voix (donc muet depuis qu'aucun son n'est fabriqué)
+  ne se créait pas, loudnorm refusant de régler −inf (témoin) ; la vidéo muette intermédiaire qu'un rendu raté laisse était
+  comptée comme « MP4 prêt » (`film.videos_finies`) ; un brouillon muet l'était aussi (désormais « Brouillon sans voix »).
+
+### 30/11 — une DA à nous, et l'analyse des chiffres
+Retour d'Alexis : une vraie DA propre au compte (la même dans les vidéos, l'outil, TikTok et Instagram), une partie
+analyse pour les chiffres de chaque vidéo publiée, et un outil qui reste clair.
+- **L'identité « la lampe »** : nommée à partir de ce que font déjà les vidéos (la nuit, l'arche bordée d'or, le mot dit qui
+  s'allume, la lampe du Psaume 119:105), sans rien changer à leur image. Source unique `assets/identite/identite.css` ;
+  la marque dessinée par le code (`atelier/marque.js` : la lampe dans l'arche ; la flamme seule pour l'onglet) ; un test
+  vérifie que les vidéos, la marque et l'identité ont les mêmes couleurs. Variantes de la marque gardées :
+  `bancs/identite/marques-variantes.png` (la première flamme ressemblait à une goutte d'eau, l'arche ouverte semblait
+  coupée dans le rond du profil : corrigé avant de choisir). Référence : `references/identite.md`.
+- **L'atelier** porte cette identité : trois pages en haut (Vidéos, Analyse, Identité) ; l'accueil s'ouvre sur le verset dont
+  chaque mot s'allume en or (une fois, immobile si l'on demande moins d'animations) et sur ce que les vidéos ont fait.
+- **Analyse** : les chiffres vivent dans `publication.json` (avant, ils étaient dans `video.json` et les noter rendait le
+  MP4 « à refaire » : défaut trouvé en lisant le code, corrigé ; l'ancienne forme se lit encore). TikTok et Instagram, les
+  vies touchées d'abord ; Claude lit une capture d'écran (confiné à cette seule image, témoin) ; `vf.py analyser` relit les
+  vidéos publiées avec leur texte minuté et en tire des leçons générales, qu'un clic met dans la charte (témoin : la ligne
+  entre dans le tableau, une seule fois). Le nom du compte s'écrit dans la charte (`"serie"`), rien d'autre n'y bouge.
+- **Vérifié** : 11 nouveaux tests (chiffres, refus, ancienne forme, capture, analyse et charte, identité, nom du compte) ;
+  le parcours navigateur passe par Analyse (des chiffres notés dans la fiche, `video.json` intact) et par Identité ; pages
+  regardées à 1440 px et à 390 px (aucun débordement).
+
+### 30/11 — l'exemple de référence a sa place
+`videos/exemple-trop-loin` (la référence de non-régression du moteur) avait été mis à la corbeille avec les vidéos de test,
+puis la corbeille vidée : plus aucune comparaison possible, un test sauté. Il revient dans `exemple/`, HORS de `videos/` :
+absent de la liste de l'atelier, il ne peut plus partir à la corbeille d'un clic. Recréé depuis la copie du skill
+(`assets/exemple-film/film.json`, identique par test) ; vérificateur 100/100 ; aperçu sans alerte ; les 48 images
+regardées une à une avant de figer `exemple/reference/` ; `vf.py comparer` : 48 identiques. `vf.py reference` et
+`vf.py comparer` s'en servent sans argument ; `vf.py empaqueter` en tire l'exemple du skill.
+
+### 30/11 — une page bleue chez Alexis
+Son bloqueur de publicité bloquait `atelier/analyse.js` (le nom ressemble à un script de pistage) ; un module bloqué
+empêche toute la page de se charger : écran bleu, rien d'autre. Le module s'appelle désormais `chiffres.js` ; un test
+refuse tout fichier servi dont le nom ressemble à du pistage (analy, track, stat, ads, pixel…) ; si la page reste vide
+6 s, `secours.js` (un script simple, qui tourne même quand les modules sont bloqués) dit quoi faire au lieu d'un écran
+muet ; plus de demande de `favicon.ico` (404). Vérifié dans un vrai navigateur, avec et sans le module bloqué.
+
+### 30/11 — des créations infinies : construire sur mesure
+Retour d'Alexis : « je ne veux pas de banque d'idées, de personnages, de décors déjà prêts ; les créations doivent être
+littéralement infinies ». État des lieux : les idées et les textes étaient déjà écrits pour chaque vidéo ; le moteur, lui,
+puisait dans des listes (≈ 45 objets, 35 générateurs, ≈ 20 visages, des types de vêtements) et refusait tout objet hors liste.
+- **Le langage de construction** (`film/web/construire.js`, `"gen": "construction"`) : n'importe quel objet ou ouvrage,
+  décrit en cm avec 11 formes (boîte, plaque, extrusion, cylindre, tour, sphère, tube, anneau, coussin, étoffe, texte), des
+  matières (couleur + fini : mat, brillant, métal, verre, écran), des répétitions, une rotation, une lumière. Le moteur
+  projette dans la perspective du lieu, teinte chaque face comme les meubles, cache les faces qu'on ne voit pas, range les
+  pièces, pose l'ombre. Défauts vus et corrigés en le regardant : un cadre de vélo courbé (les tubes sont droits, « courbe »
+  pour un câble), les coins carrés qui dépassaient d'une boîte arrondie (sa silhouette arrondie dessous). Bancs :
+  `scripts/film/test/bancs/construire/` (une laverie, une rue, des gros plans, des personnages) → `bancs/construire_*.png`.
+- **Le vérificateur** comprend les constructions (formes, mesures, matières ; ce qui flotte ; « siege » ; « lumiere » compte
+  comme une source) et propose de construire au lieu de refuser un objet inconnu. L'atelier : « Construire sur mesure avec
+  Claude » en tête de « Quoi poser ? » ; le Claude de l'atelier sait qu'il peut construire dans `video.json`.
+- **Les personnages** : `"visage": {"base", réglages…}` (chaque réglage borné à ce qu'un visage sait faire, témoin) ;
+  `"tient": {"pieces", "droit"}` et `"accessoires": [{"os", "pieces"}]`. Essayée puis retirée : une coiffe construite collée
+  sur la tête (juste de face, glissait de trois-quarts, disparaissait de profil).
+- **Les mots** : le commentaire à épingler s'écrit pour chaque vidéo (plus de phrase par défaut) ; le verset du pont se
+  cherche dans la Bible pour la blessure de CE personnage (plus de table blessure → verset) ; le vérificateur signale un
+  personnage, un lieu ou un ouvrage recopié d'une autre vidéo (Jésus excepté).
+- **Vérifié** : 129 tests (dont 9 nouveaux : faces cachées, aucune valeur impossible sous 5 rotations × 9 places, visage
+  borné, objet tenu, siège construit, ouvrage qui flotte, mal décrit, recopié) ; l'exemple de référence inchangé (48/48).
+
+### 30/11 — la vidéo telle que la montre le téléphone
+Premier retour sur v01 publiée (captures TikTok et Instagram d'Alexis, iPhone 19,5:9) : la vidéo 9:16 remplit la hauteur et
+perd ≈ 97 px de chaque côté ; l'heure et « Reels » / « Rechercher » couvraient le haut de l'arche et le badge, le filet d'or
+était coupé sur les côtés, les boutons de TikTok couvraient le bord droit. Fait : les zones mesurées sur ses captures
+(`ZONE_SURE`, film.js ; la touche Z de l'atelier) ; l'arche descend et se resserre (x 120 → 960, y 245 → 1146 : l'ancienne
+réduite d'un seul facteur) ; la caméra et les graphismes composent toujours dans la fenêtre de référence puis UNE réduction
+les pose dans l'arche (chaque plan garde la composition contrôlée ; essayé avant : déplacer les marges une à une — des listes
+plus hautes sur les visages, des notes qui se chevauchent, une caméra explicite qui coupait une tête) ; le contrôle du cadrage
+mesure la tête et le gros plan dans la fenêtre réduite (sinon faux « tête coupée ») ; le texte dit passe entre x 220 et 860,
+jusqu'à y 1480. Vérifié : 0 alerte sur l'exemple et sur v01, les 92 images regardées avec les zones des applis par-dessus,
+la référence de l'exemple refigée ; un test garde l'arche et le texte dans la zone visible.

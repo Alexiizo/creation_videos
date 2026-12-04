@@ -97,6 +97,31 @@ ISOLE = {"moyen": 340, "americain": 300, "serre": 250}
 FAMILLES = {"ensemble": "loin", "large": "loin", "moyen": "milieu", "americain": "milieu", "serre": "pres", "visage": "pres"}
 
 
+# LE PLAN DE DÉTAIL (03/12) : une CHOSE que la phrase nomme (l'assiette, la lettre, la lampe) et qui est là se montre de
+# près, au mot où elle est dite (« Et toi, tu fixes ton assiette » : on voit l'assiette) — l'œil reçoit une image neuve,
+# la phrase devient concrète. Jamais à l'accroche (un visage d'abord), ni à la porte ouverte (il nous regarde), ni sur un
+# plan qu'occupe déjà une carte, une liste, un écran ; jamais deux plans de suite.
+SANS_DETAIL = {"citation", "verset", "liste", "compare", "texte", "telephone", "carte", "frise", "note"}
+FONDS = {"ciel", "sol", "piece", "relief", "eau", "chemin", "rayons", "lumiere", "foule", "nuages", "vegetation", "voile", "rue", "mur"}
+MOTS_AVANT_DETAIL = 3        # la chose dite dans les 3 premiers mots : le plan s'ouvre sur elle (sinon on coupe sur elle au mot)
+MOTS_APRES_DETAIL = 2        # moins de 2 mots après elle : un plan d'un éclair — la coupe recule au début de la proposition
+POUSSEE_DETAIL = 1.06        # la caméra s'approche doucement de la chose jusqu'à la fin du plan
+
+
+def noms_de(o):
+    """Les mots qui désignent une chose du lieu : son nom, son type (« table_repas » → « table repas », « table »)."""
+    n = [o.get("nom")] + ([o["type"], o["type"].split("_")[0]] if isinstance(o.get("type"), str) else [])
+    return sorted({sans_accents(x.replace("_", " ")).strip() for x in n if isinstance(x, str) and len(x) > 2}, key=len, reverse=True)
+
+
+def id_libre(film, base):
+    """Un "id" que rien n'a encore dans le film (personnages, choses des lieux et des plans)."""
+    pris = set(film.get("personnages", {})) | {o.get("id") for d in list(film.get("lieux", {}).values()) + film.get("plans", [])
+                                                for o in (d.get("objets") or []) + (d.get("couches") or [])}
+    base = re.sub(r"[^a-z0-9]+", "_", sans_accents(base)).strip("_") or "chose"
+    return next(x for x in [base] + [f"{base}_{n}" for n in range(2, 999)] if x not in pris)
+
+
 # une citation (« … » de la Bible, “ … ” des autres) : ce qu'on y dit n'est pas ce que fait le récit
 CITATION = re.compile(r"«[^»]*»?|“[^”]*”?")
 
@@ -130,6 +155,11 @@ def mot_a(texte, pos_n):
     return mots[-1].group(0) if mots else None
 
 
+def nom_visage(v):
+    """Le nom d'un visage : un visage sur mesure ({"base": "triste", …}) se range sous sa base."""
+    return (v.get("base") or "neutre") if isinstance(v, dict) else v
+
+
 def posture(actions):
     """La posture où finit un personnage : sa dernière pose, ses derniers angles (assis…), sa dernière orientation."""
     p = {"pose": next((x["pose"] for x in reversed(actions) if x.get("pose")), "debout")}
@@ -149,12 +179,13 @@ class Realisateur:
         self.sujet_precedent = None
         self.lieux_vus = set()
         self.cameras = []                # les derniers cadres (lieu, qui, comment) : on ne montre pas deux fois la même image de suite
+        self.detail_precedent = None     # le dernier plan qui montre une chose de près (jamais deux de suite)
         self.compte_rendu = []
 
     def retenir_visage(self, ident, actions):
         """L'émotion de fond du personnage continue au plan suivant ; une bascule (décision, surprise) ne se prolonge pas,
         les yeux fermés (il dort) non plus."""
-        fond = next((x["visage"] for x in reversed(actions) if x.get("visage") and x["visage"] not in BASCULES | {"yeux_fermes"}), None)
+        fond = next((x["visage"] for x in reversed(actions) if x.get("visage") and nom_visage(x["visage"]) not in BASCULES | {"yeux_fermes"}), None)
         if fond:
             self.dernier_visage[ident] = fond
 
@@ -180,6 +211,39 @@ class Realisateur:
         seul = [(sujet, "americain", "americain"), (autre, "serre", "serre"), (sujet, "serre", "serre")]
         essais = [e for e in seul if e[0] and self.isole(e[0], e[1])] + [(ids if autre else sujet, "moyen", "americain"), (ids if autre else sujet, "large", "moyen"), (ids if autre else sujet, "americain", "americain")]
         return next((e for e in essais if cle(e[0], e[1]) not in recents), (cadre, debut, fin))
+
+    def detail(self, i, p, texte, tn, hors, pose_geste, geste):
+        """(id, mot, seul) : la chose que la phrase nomme (hors des citations), présente dans le plan, à montrer de près au
+        mot où elle est dite (seul : elle ouvre le plan) — ou None. Une chose sans "id" en reçoit un."""
+        graphe = {g.get("type") for g in p.get("graphiques", [])}
+        if i == 0 or p.get("registre") == "invitation" or graphe & SANS_DETAIL or pose_geste in MOUVEMENTS or self.detail_precedent == i - 1:
+            return None
+        lieu = self.film.get("lieux", {}).get(p.get("lieu")) or {}
+        propre = re.sub(r"[^a-z0-9' -]", " ", tn)           # (comme trouve : les positions restent celles du texte)
+        trouvee = None
+        for d in (p, lieu):                                 # ce qui est propre au plan d'abord
+            for o in (d.get("objets") or []) + (d.get("couches") or []):
+                if not isinstance(o, dict) or o.get("gen") in FONDS:
+                    continue
+                for n in noms_de(o):
+                    motif = r"(?<![a-z0-9])" + re.escape(n) + r"[sx]?(?![a-z0-9])"
+                    m = re.search(motif, propre)
+                    if m and re.search(motif, hors) and (trouvee is None or m.start() < trouvee[1]):
+                        trouvee = (o, m.start())
+        if not trouvee:
+            return None
+        o, pos = trouvee
+        if geste and geste[0] > pos:                         # un geste dit après la chose : c'est lui qu'on montre
+            return None
+        if not o.get("id"):
+            o["id"] = id_libre(self.film, noms_de(o)[0])
+        coupe = pos
+        if len(propre[pos:].split()) - 1 < MOTS_APRES_DETAIL:
+            # nommée en fin de phrase (« …seul à table. ») : on coupe au début de sa proposition, le temps de la voir
+            ponct = max((k for k, c in enumerate(tn[:pos]) if c in ".,;:!?…"), default=-1)
+            debut = re.search(r"[a-z0-9]", propre[ponct + 1:])
+            coupe = ponct + 1 + debut.start() if debut else 0
+        return o["id"], mot_a(texte, coupe), len(propre[:coupe].split()) < MOTS_AVANT_DETAIL
 
     def isole(self, ident, plan):
         """Peut-on cadrer cette personne SEULE à ce plan, sans couper un voisin en deux au bord de l'arche ?"""
@@ -229,7 +293,7 @@ class Realisateur:
         # aujourd'hui, la Bible citée au « tu » (« Il essuiera toute larme… ») n'est pas l'émotion du personnage : on la lit
         # hors des citations ; dans le récit, une citation est la parole d'un personnage, son émotion compte
         visage, bascule = self.visages(hors if p.get("registre") in ("aujourdhui", "invitation") else tn, p, sujet)
-        if sujet and "jesus" in sujet and visage in ("rire", "terreur"):
+        if sujet and "jesus" in sujet and nom_visage(visage) in ("rire", "terreur"):
             visage = "doux"                                   # Jésus toujours digne
         geste = trouve(tn, [m for ms, _ in GESTES for m in ms])
         if geste and re.search(r"\b(" + "|".join(NON_HUMAINS) + r")\s+(\w+\s+)?$", tn[:geste[0]]):
@@ -258,7 +322,7 @@ class Realisateur:
             v = visage if a["id"] == sujet else v_autre
             if danger and "jesus" not in a["id"]:
                 v = "peur"                                          # le danger : tous ont peur
-            elif apaise and a["id"] != sujet and v in NEGATIFS:
+            elif apaise and a["id"] != sujet and nom_visage(v) in NEGATIFS:
                 v = "soulage"                                       # le calme revient : ils respirent
             acts = [dict({"t": 0, "visage": v}, **suite)]
             autres = [x for x in ids if x != a["id"]]
@@ -293,9 +357,10 @@ class Realisateur:
             a["actions"] = acts
             self.derniere_pose[(a["id"], lieu)] = posture(acts)
             self.retenir_visage(a["id"], acts)
-            notes.append(f"{a['id']} : " + " → ".join((x.get('pose') or x.get('visage')) + (f" au mot « {x['mot']} »" if 'mot' in x else "") for x in acts) +
-                         f" ({acts[0].get('visage')}" + (f", regarde {acts[0]['regarde']}" if acts[0].get("regarde") else "") + ")")
+            notes.append(f"{a['id']} : " + " → ".join((x.get('pose') or nom_visage(x.get('visage'))) + (f" au mot « {x['mot']} »" if 'mot' in x else "") for x in acts) +
+                         f" ({nom_visage(acts[0].get('visage'))}" + (f", regarde {acts[0]['regarde']}" if acts[0].get("regarde") else "") + ")")
         # --- la caméra : situer → agir → émouvoir
+        camera_ecrite = bool(p.get("camera"))
         if not p.get("camera") and ids:
             xs = {a["id"]: a.get("x", 540) for a in p.get("acteurs", [])}
             cible = ids if len(ids) <= 2 else [x for x in ids if abs(xs[x] - xs.get(sujet, 540)) < VOISINAGE]
@@ -330,9 +395,9 @@ class Realisateur:
                 libre = pose_geste not in GESTES_LARGES
             elif signe:
                 debut, fin = "moyen", "moyen"                        # de la place pour la bulle de pensée
-            elif len(tn.split()) <= 4 and visage in NEGATIFS:
+            elif len(tn.split()) <= 4 and nom_visage(visage) in NEGATIFS:
                 debut, fin = "serre", "serre"                        # la phrase-choc
-            elif visage in FORTES and len(cible) == 1:
+            elif nom_visage(visage) in FORTES and len(cible) == 1:
                 debut, fin = "serre", "serre"                        # émouvoir
             else:
                 debut, fin, libre = "moyen", "americain", True
@@ -345,6 +410,15 @@ class Realisateur:
             cam.append({"t": "fin", "cadre": cadre, "plan": fin})
             p["camera"] = cam
             notes.append(f"caméra : {debut} → {fin}" + (f" (au mot « {mot_geste} »)" if len(cam) == 3 else ""))
+        # --- le plan de détail : la chose que la phrase nomme, de près (au mot, ou tout le plan si elle l'ouvre)
+        d = None if camera_ecrite else self.detail(i, p, texte, tn, hors, pose_geste, geste)
+        if d:
+            ident, mot, seul = d
+            avant = [] if seul else [k for k in p.get("camera") or [] if k.get("t") != "fin"]
+            p["camera"] = (avant + [{"mot": mot, "cadre": ident, "plan": "detail", "coupe": True}] if avant else [{"t": 0, "cadre": ident, "plan": "detail"}]) + \
+                [{"t": "fin", "cadre": ident, "plan": "detail", "zoom_k": POUSSEE_DETAIL}]
+            self.detail_precedent = i
+            notes.append(f"plan de détail sur « {ident} »" + (f" au mot « {mot} »" if avant else " (tout le plan)"))
         # --- un petit signe d'émotion (un seul), sur le personnage principal
         # la carte EST déjà la pensée ; un badge, une liste, un téléphone occupent déjà la place d'une bulle
         cartes = {"citation", "verset", "badge", "ruban", "liste", "compare", "telephone", "texte"} & {g.get("type") for g in p.get("graphiques", [])}
@@ -360,7 +434,7 @@ class Realisateur:
                 if typ == "pensee":
                     g["icone"] = next((ic for ms, ic in ICONES_PENSEE if trouve(tn, ms)), "circle-help")
                 if typ == "coeur":
-                    g.update({"bpm": 120 if visage in NEGATIFS else 70, "couleur": "#b8432f"})
+                    g.update({"bpm": 120 if nom_visage(visage) in NEGATIFS else 70, "couleur": "#b8432f"})
                 p.setdefault("graphiques", []).append(g)
                 notes.append(f"signe : {typ}" + (f" ({g['icone']})" if typ == 'pensee' else "") + (f" au mot « {g['mot']} »" if 'mot' in g else ""))
         # --- la transition : on change de monde (aujourd'hui ↔ récit) → fondu ; le temps passe → fondu
@@ -399,6 +473,7 @@ def effacer(film):
 
 
 def valence(v):
+    v = nom_visage(v)
     return "+" if v in POSITIFS else "-" if v in NEGATIFS else "0"
 
 

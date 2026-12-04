@@ -56,14 +56,31 @@ dit (karaoké sur le panneau) ; le mot dit s'allume en or.
   ses objets à la même place ; les plans d'un même lieu s'enchaînent (raccords).
 - Les plans `aujourdhui` et les plans `recit` se répondent : même cadrage, même geste, même lumière qui change
   (la chambre sombre du début, la même chambre avec la lumière à la fin).
+- **MONTRER, ne jamais écrire ce qui peut se montrer** (03/12, relecture de v02). Écrire à l'écran, c'est le dernier
+  recours (une icône, un mot). Exemples :
+  - une photo reçue se met dans le téléphone (`photo`, la grande table, les enfants qui rient), pas un message
+    « Photo : la grande table… » ;
+  - un rêve ou un souvenir se met dans la bulle de pensée (`scene`), ou prend un plan à lui ;
+  - les voisins qui font la fête se voient à leurs fenêtres allumées au-dessus, à des silhouettes, à une guirlande, pas
+    à une icône « ? » ou un verre dessiné en l'air.
+- **Le plan de détail** : la chose concrète que la phrase nomme (l'assiette, la lettre, la lampe, les mains) a son plan
+  à elle, au mot (`"plan": "detail"`, `moteur-film.md` § 2). Il en faut au moins un ou deux par vidéo dès que le texte
+  nomme des objets. Le réalisateur les propose, mais il faut une chose construite avec assez de détail pour être vue de près.
+- **Qui est là** : dans le récit, les personnes que le texte nomme, au bon nombre, et personne d'autre. Sur la montagne
+  de Matthieu 28:16, ce sont les onze disciples, des hommes (une foule avec `"sexe": "homme", "enfants": false`), pas
+  une femme et un enfant. Une scène nombreuse se montre en partie : quelques personnes nettes, les autres en
+  silhouettes floues.
+- **La lumière dit le moment** : un soir de Noël seul, c'est une lampe, la nuit bleue à la fenêtre, les fenêtres chaudes
+  d'en face ; le moment clé, c'est la lumière dorée. Chaque lieu a une lumière, qui se garde d'un plan à l'autre.
+- **Varier les plans** : large, moyen, serré, détail ; jamais trois fois la même image de suite (le vérificateur alerte).
 
 ## 4. Lumière, couleur, son
 La lumière est la signature : le panneau bleu nuit, le mot dit qui s'allume en or, le moment clé qui passe à la
-lumière dorée, la fin sur la lampe allumée. **Le son (format lumière, Alexis 23/11)** : la voix bien vivante
-devant ; une musique douce composée pour la vidéo (piano feutré + nappe, plus présente au tournant, qui se résout à
-la fin) ; un souffle discret aux changements de plan, un « pop » feutré quand une carte ou une bulle apparaît, un
-carillon sur l'écran de fin. **Aucune ambiance de décor, aucun bruitage.** Chaque plan peut régler l'intensité de
-la musique (`"musique": 0–1`) ; une musique choisie par Alexis passe par `--musique fichier.mp3`.
+lumière dorée, la fin sur la lampe allumée. **Le son (Alexis, 29/11)** : la voix seule, bien vivante, devant ; **aucun son fabriqué** (ni musique composée, ni souffle, pop ou carillon,
+ni ambiance, ni bruitage : Alexis les trouvait mauvais, 29/11). La musique est un VRAI morceau : ajoutée dans TikTok
+en publiant (sous licence, choisie à l'oreille ; « Volume » : son original 100 %, morceau 10–15 %), ou un morceau
+qu'Alexis importe dans l'atelier (`videos/<nom>/musique.mp3`, ou `--musique fichier`) : mixé sous la voix en stéréo,
+fondu d'entrée et de sortie, bouclé s'il est court, un peu plus bas quand on parle (`"style": {"niveau_musique_db": -15}`).
 
 ## 5. Le contrôle qualité (avant tout rendu)
 `verifier_film.py` sans ERREUR, alertes traitées ; `film.py --apercu` regardé (planche + images pleine taille),
@@ -72,6 +89,7 @@ alertes CADRAGE corrigées. Puis le **pré-mortem**, une ligne chacun, honnêtem
 2. **La seconde la plus faible** et sa correction.
 3. **Fidélité** : un lecteur de la Bible trouverait-il une seule chose inventée ou déformée ?
 4. **Accessibilité** : un ado sans culture biblique comprend-il tout ?
-5. **L'image** : chaque phrase est-elle montrée, logique, bien proportionnée, bien éclairée ?
+5. **L'image** : chaque phrase est-elle montrée (et pas écrite : une photo est une image, un rêve une scène), logique,
+   bien proportionnée, bien éclairée ? Ceux qui sont là sont-ils ceux du texte ? Y a-t-il des plans de détail ?
 6. **Jésus** : digne, doux, vrai ; ses mots exactement les siens ?
 7. **La porte** : une chose simple à faire maintenant, sans pression ?

@@ -12,6 +12,7 @@ Deux familles de contrôles :
 Écrit aussi le texte pour la voix (_voix.txt, _voix_elevenlabs.txt).
 """
 import argparse
+import json
 import os
 import re
 import sys
@@ -52,6 +53,13 @@ def principal():
         if k.lower() in DIVINS:
             err.append(f"personnage « {k} » : Dieu le Père et le Saint-Esprit ne sont JAMAIS des personnages "
                        "(la lumière, une voix citée, le vent, le feu, la colombe)")
+    # ce qu'un personnage tient ou porte, construit sur mesure : décrit comme un ouvrage (sans la règle du sol : il est en main)
+    tenus = [(f"personnage « {k} »", d.get(c)) for k, d in perso.items() for c in ("tient", "tient_ar")]
+    tenus += [(f"personnage « {k} », accessoire", a) for k, d in perso.items() for a in d.get("accessoires") or []]
+    tenus += [(f"plan {i}, {ac.get('id')}", x.get(c)) for i, p in enumerate(plans, 1) for ac in p.get("acteurs") or [] for x in ac.get("actions") or [] for c in ("tient", "tient_ar")]
+    for qui, t in tenus:
+        if isinstance(t, dict) and "pieces" in t:
+            controle_construction(qui, dict(t, suspendu=True), err, alerte)
     for nom, l in list(lieux.items()) + [(f"plan {i + 1}", p) for i, p in enumerate(plans)]:
         for c in (l.get("couches") or []) + (l.get("objets") or []):
             if c.get("svg"):
@@ -64,7 +72,10 @@ def principal():
             if c.get("gen") and c["gen"] not in GENERATEURS:
                 err.append(f"{nom} : générateur « {c['gen']} » inconnu — générateurs : {', '.join(sorted(GENERATEURS))}")
             if c.get("gen") == "objet" and c.get("type") not in OBJETS:
-                err.append(f"{nom} : objet « {c.get('type')} » inconnu — objets : {', '.join(sorted(OBJETS))}")
+                err.append(f"{nom} : objet « {c.get('type')} » inconnu — construis-le sur mesure ({{\"gen\": \"construction\", \"pieces\": […]}}, "
+                           f"moteur-film.md § 3 bis) ; objets déjà prêts : {', '.join(sorted(OBJETS))}")
+            if c.get("gen") == "construction":
+                controle_construction(nom, c, err, alerte)
             if not c.get("gen") and not c.get("svg") and not c.get("fichier"):
                 err.append(f"{nom} : une couche/un objet sans « gen » ni « svg »")
     for nom, l in lieux.items():
@@ -74,6 +85,7 @@ def principal():
     for nom, l in lieux.items():                     # une clé que le moteur ne lit pas serait ignorée sans bruit
         for k in sorted(set(l) - CLES_LIEU):
             err.append(f"lieu {nom} : « {k} » n'est pas une clé de lieu (le moteur l'ignorerait) — clés : {', '.join(sorted(CLES_LIEU))}")
+    controle_repetitions(a.film, brut, alerte)
     controle_types(lieux, plans, err)
     controle_monde(lieux, plans, alerte)
     controle_ouvertures(lieux, plans, alerte)
@@ -81,6 +93,8 @@ def principal():
     controle_cadres(plans, alerte)
     sans_texte = 0
     for i, p in enumerate(plans, 1):
+        if str(p.get("note") or "").strip():          # une demande d'Alexis, laissée dans l'atelier : Claude la fait, puis efface la note
+            alerte.append(f"plan {i} : note d'Alexis à traiter : « {str(p['note']).strip()[:160]} »")
         if p.get("lieu") and p["lieu"] not in lieux:
             err.append(f"plan {i} : lieu « {p['lieu']} » non défini dans \"lieux\"")
         if not p.get("lieu") and not p.get("couches"):
@@ -100,11 +114,17 @@ def principal():
                 err.append(f"plan {i} : graphisme « {g.get('type')} » sur « {g['sur']} », qui n'est pas un acteur de ce plan")
             if g.get("type") in ("pensee",) and isinstance(g.get("acteur"), dict) and g["acteur"].get("id") not in perso:
                 err.append(f"plan {i} : bulle de pensée avec « {g['acteur'].get('id')} », personnage non décrit")
-        for k in ("camera",):
-            for key in p.get(k) or []:
-                for c in ([key["cadre"]] if isinstance(key.get("cadre"), str) else key.get("cadre") or []):
-                    if c not in ids:
-                        err.append(f"plan {i} : la caméra cadre « {c} », qui n'est pas un acteur de ce plan")
+            for cle in ("photo", "scene"):                       # une image dans l'image : une scène figée, comme un plan
+                if isinstance(g.get(cle), dict):
+                    controle_scene(f"plan {i}, {g.get('type')} ({cle})", g[cle], lieux, perso, err)
+        choses = choses_cadrables(lieux.get(p.get("lieu")) or {}, p)
+        for key in p.get("camera") or []:
+            for c in ([key["cadre"]] if isinstance(key.get("cadre"), str) else key.get("cadre") or []):
+                if c not in ids and c not in choses:
+                    err.append(f"plan {i} : la caméra cadre « {c} », qui n'est ni un acteur ni une chose (avec un \"id\") de ce plan"
+                               + (f" — choses : {', '.join(sorted(choses))}" if choses else ""))
+            if key.get("plan") and key["plan"] not in PLANS_CAMERA:
+                err.append(f"plan {i} : plan de caméra « {key['plan']} » inconnu — plans : {', '.join(PLANS_CAMERA)}")
         jesus = {c.get("ref") for c in p.get("cite") or [] if c.get("qui") == "jesus"}
         for g in p.get("graphiques") or []:
             if g.get("type") in ("verset", "citation") and "JÉSUS" in (g.get("entete") or "").upper() and g.get("ref") not in jesus:
@@ -163,9 +183,109 @@ def principal():
     sys.exit(1 if err else 0)
 
 
+# ------------------------------------------------------------------ jamais deux fois la même chose (Alexis, 30/11)
+GARDE_SON_VISAGE = re.compile(r"jesus|jésus", re.I)        # Jésus se reconnaît d'une vidéo à l'autre : on ne le réinvente pas
+
+
+def controle_repetitions(chemin, film, alerte):
+    """Un personnage, un lieu ou un ouvrage recopié tel quel d'une autre vidéo : chaque vidéo invente les siens."""
+    ici = os.path.dirname(os.path.abspath(chemin))
+    autres = os.path.dirname(ici)
+    cle = lambda x: json.dumps(x, sort_keys=True, ensure_ascii=False)
+    def pieces(f):
+        return {cle(o.get("pieces")): o.get("nom") or "?" for l in list((f.get("lieux") or {}).values()) + (f.get("plans") or [])
+                for o in (l.get("couches") or []) + (l.get("objets") or []) if o.get("gen") == "construction" and o.get("pieces")}
+    persos = {cle(d): k for k, d in (film.get("personnages") or {}).items() if not GARDE_SON_VISAGE.search(k)}
+    lieux = {cle(l.get("couches")): k for k, l in (film.get("lieux") or {}).items() if l.get("couches")}
+    ouvrages = pieces(film)
+    for nom in sorted(os.listdir(autres)) if os.path.isdir(autres) else []:
+        f_ = os.path.join(autres, nom, "video.json")
+        if nom.startswith(".") or os.path.join(autres, nom) == ici or not os.path.exists(f_):
+            continue
+        try:
+            autre = lire_json(f_)
+        except ValueError:
+            continue
+        titre = autre.get("titre") or nom
+        for d in (autre.get("personnages") or {}).values():
+            if cle(d) in persos:
+                alerte.append(f"personnage « {persos[cle(d)]} » : le même que dans « {titre} » — chaque vidéo invente les siens (âge, visage, habits)")
+        for l in (autre.get("lieux") or {}).values():
+            if l.get("couches") and cle(l["couches"]) in lieux:
+                alerte.append(f"lieu « {lieux[cle(l['couches'])]} » : le même que dans « {titre} » — composer celui de CETTE histoire")
+        for k in pieces(autre):
+            if k in ouvrages:
+                alerte.append(f"construction « {ouvrages[k]} » : la même que dans « {titre} » — la construire pour cette vidéo")
+
+
+# ------------------------------------------------------------------ ce qui est construit sur mesure (construire.js)
+# ce que chaque forme demande : les clés et la longueur de leurs listes de nombres (0 : une liste de points)
+MESURES_FORME = {"boite": {"a": 3, "t": 3}, "plaque": {"points": 0}, "extrusion": {"a": 3, "contour": 0}, "cylindre": {"a": 3},
+                 "tour": {"a": 3, "profil": 0}, "sphere": {"a": 3}, "tube": {"points": 0}, "anneau": {"a": 3},
+                 "coussin": {"a": 3, "t": 3}, "etoffe": {"a": 3, "t": 3}, "texte": {"a": 3}}
+POSE_AU_SOL_CM = 3                    # cm : plus haut que ça sans être « suspendu », un ouvrage flotte
+TAILLE_MAX_CM = 3000                  # cm : au-delà, une unité s'est sans doute trompée (des px pour des cm)
+
+
+def _nombres(v, n):
+    nb = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    if n:
+        return isinstance(v, list) and len(v) == n and all(nb(x) for x in v)
+    return isinstance(v, list) and len(v) >= 2 and all(isinstance(q, list) and 2 <= len(q) <= 3 and all(nb(x) for x in q) for q in v)
+
+
+def bas_construction(c):
+    """Le point le plus bas d'un ouvrage (cm au-dessus du sol), sans le dessiner."""
+    bas = []
+    for pc in c.get("pieces") or []:
+        n = (pc.get("repeter") or {}).get("n", 1)
+        dy = ((pc.get("repeter") or {}).get("pas") or [0, 0, 0])[1]
+        r = pc.get("r") if isinstance(pc.get("r"), (int, float)) else (pc["r"][1] if isinstance(pc.get("r"), list) and len(pc["r"]) == 3 else 0)
+        if isinstance(pc.get("points"), list):
+            ys = [q[1] for q in pc["points"] if isinstance(q, list) and len(q) == 3]
+        elif isinstance(pc.get("a"), list) and len(pc["a"]) == 3:
+            ys = [pc["a"][1] - (r + (pc.get("epaisseur") or 0) if pc.get("forme") in ("sphere", "anneau") or (pc.get("forme") == "cylindre" and pc.get("axe", "y") != "y") else 0)]
+        else:
+            ys = []
+        bas += [y + dy * k for y in ys for k in range(max(1, n))]
+    return min(bas) if bas else 0
+
+
+def largeur_construction(c):
+    xs = [q[0] for pc in c.get("pieces") or [] for q in ([pc["a"]] if isinstance(pc.get("a"), list) else []) + (pc.get("points") or []) if isinstance(q, list) and q]
+    xs += [pc["a"][0] + pc["t"][0] for pc in c.get("pieces") or [] if isinstance(pc.get("a"), list) and isinstance(pc.get("t"), list)]
+    return (max(xs) - min(xs)) if xs else 0
+
+
+def controle_construction(nom, c, err, alerte):
+    """Chaque pièce a une forme connue, ses mesures, une couleur ou une matière ; l'ouvrage tient au sol (ou se dit suspendu)."""
+    qui = f"{nom} : construction « {c.get('nom') or '?'} »"
+    pieces = c.get("pieces")
+    if not isinstance(pieces, list) or not pieces:
+        err.append(f"{qui} sans pièces (\"pieces\": [{{\"forme\": \"boite\", \"a\": [0, 0, 0], \"t\": [l, h, p]}}, …])")
+        return
+    matieres = set(CONSTRUCTION_MATIERES) | set((c.get("matieres") or {}).keys())
+    for k, pc in enumerate(pieces, 1):
+        forme = pc.get("forme")
+        if forme not in MESURES_FORME:
+            err.append(f"{qui}, pièce {k} : forme « {forme} » inconnue — formes : {', '.join(sorted(MESURES_FORME))}")
+            continue
+        for cle, n in MESURES_FORME[forme].items():
+            if not _nombres(pc.get(cle), n):
+                err.append(f"{qui}, pièce {k} ({forme}) : « {cle} » manque ou n'est pas {'[x, y, z]' if n == 3 else 'une liste de points'} (en cm)")
+        coul = pc.get("c", pc.get("matiere"))
+        if coul is not None and not re.match(r"^#[0-9a-fA-F]{6}$", str(coul)) and coul not in matieres:
+            err.append(f"{qui}, pièce {k} : couleur « {coul} » — un code (#a1b2c3) ou une matière : {', '.join(sorted(CONSTRUCTION_MATIERES))}")
+    bas = bas_construction(c)
+    if bas > POSE_AU_SOL_CM and not c.get("suspendu"):
+        alerte.append(f"{qui} flotte à {bas:.0f} cm du sol — la poser (y = 0 en bas) ou dire \"suspendu\": true (au mur, au plafond)")
+    if largeur_construction(c) > TAILLE_MAX_CM:
+        alerte.append(f"{qui} fait {largeur_construction(c) / 100:.0f} m de large — les mesures sont en cm (un adulte ≈ 175)")
+
+
 # ------------------------------------------------------------------ le monde logique (sans rien dessiner)
 POSES_AU_SOL = {"meuble", "arbre", "rochers", "batiment", "volume", "animal", "auge", "feu", "accessoire", "puits", "tombeau",
-                "croix", "temple"}
+                "croix", "temple", "construction"}
 # longueur habituelle d'un animal (px, au y de référence, un adulte debout ≈ 460 px) ; alerte hors de ×0,5 – ×2
 # un graphisme qui vit avec la voix (des lieux qui s'allument, un trajet qui se dessine, des points qui arrivent) : l'image vit
 ANIMES_A_LA_VOIX = {"frise", "liste", "texte", "compare", "chiffre"}
@@ -190,6 +310,32 @@ ECHELLE_PERSO = (.75, 1.3)          # un adulte vaut 1 ; un enfant se décrit pa
 
 
 MEMES_CADRES = 3                      # autant de plans de suite avec la même image = une vidéo figée
+# "detail" : une chose seule, de près (un plan de détail) ; les autres valent aussi pour une chose
+PLANS_CAMERA = ("ensemble", "large", "moyen", "americain", "serre", "visage", "detail")
+
+
+def controle_scene(nom, sc, lieux, perso, err):
+    """Une image dans l'image (la photo d'un téléphone, la scène d'une bulle) : un lieu défini (ou ses propres couches),
+    des personnages décrits, une caméra qui cadre ce qui y est."""
+    if sc.get("lieu") and sc["lieu"] not in lieux:
+        err.append(f"{nom} : lieu « {sc['lieu']} » non défini dans \"lieux\"")
+    if not sc.get("lieu") and not sc.get("couches"):
+        err.append(f"{nom} : ni lieu ni couches — l'image serait vide")
+    ids = {a.get("id") for a in sc.get("acteurs") or []}
+    for a in sc.get("acteurs") or []:
+        if a.get("id") not in perso:
+            err.append(f"{nom} : personnage « {a.get('id')} » non décrit dans \"personnages\"")
+    choses = choses_cadrables(lieux.get(sc.get("lieu")) or {}, sc)
+    for key in sc.get("camera") or []:
+        for c in ([key["cadre"]] if isinstance(key.get("cadre"), str) else key.get("cadre") or []):
+            if c not in ids and c not in choses:
+                err.append(f"{nom} : la caméra cadre « {c} », qui n'est ni un acteur ni une chose de cette image")
+
+
+def choses_cadrables(lieu, p):
+    """Ce que la caméra peut cadrer en plus des acteurs : chaque objet ou couche (du lieu ou du plan) qui a un "id"."""
+    return {o["id"] for o in (lieu.get("couches") or []) + (lieu.get("objets") or []) + (p.get("couches") or [])
+            + (p.get("objets") or []) if isinstance(o, dict) and o.get("id")}
 
 
 def controle_cadres(plans, alerte):
@@ -231,15 +377,15 @@ def controle_monde(lieux, plans, alerte):
         lieu = lieux.get(p.get("lieu")) or {}
         sieges = [o for o in (lieu.get("couches") or []) + (lieu.get("objets") or []) + (p.get("objets") or [])
                   if (o.get("gen") == "meuble" and o.get("type") in SIEGES) or o.get("gen") in ("rochers", "volume")
-                  or (o.get("gen") == "objet" and o.get("type") in SIEGES_OBJETS)]
+                  or (o.get("gen") == "objet" and o.get("type") in SIEGES_OBJETS) or (o.get("gen") == "construction" and o.get("siege"))]
         for a in p.get("acteurs") or []:
             x = a.get("x", 540)
             for act in a.get("actions") or []:
                 ang = act.get("angles") or {}
                 sur_siege = act.get("pose") in POSES_SUR_SIEGE or (ang.get("assise") and ang.get("hanche_av", 90) < 120)
-                if sur_siege and not any(o.get("x", 0) - 60 <= x <= o.get("x", 0) + o.get("l", SIEGES_OBJETS.get(o.get("type"), 300 / CM) * CM) + 60 for o in sieges):
+                if sur_siege and not any(o.get("x", 0) - 60 <= x <= o.get("x", 0) + o.get("l", largeur_construction(o) if o.get("gen") == "construction" else SIEGES_OBJETS.get(o.get("type"), 300 / CM) * CM) + 60 for o in sieges):
                     alerte.append(f"plan {i} : {a.get('id')} est assis sans siège sous lui (pose « {act.get('pose')} ») — "
-                                  "ajouter un meuble (banc, chaise, canapé, lit) ou des rochers, ou l'asseoir par terre (assis_sol…)")
+                                  "ajouter un meuble (banc, chaise, canapé, lit), des rochers, une construction avec \"siege\": true, ou l'asseoir par terre (assis_sol…)")
                     break
     for i, p in enumerate(plans, 1):
         sol = dict((lieux.get(p.get("lieu")) or {}).get("sol") or {}, **(p.get("sol") or {}))
@@ -314,7 +460,7 @@ def controle_sources(lieux, plans, alerte):
         ici = [o for p in plans if p.get("lieu") == nom for o in p.get("objets") or []]
         if not any(o.get("gen") == "piece" for o in tout):
             continue
-        centres = [(o.get("x", 540), o.get("y", 1000)) for o in tout + ici if o.get("gen") in ("feu", "lampadaire") or o.get("gen") == "objet" and o.get("type") in SOURCES_OBJETS or o.get("gen") == "accessoire" and o.get("type") in ("lampe", "bougie")]
+        centres = [(o.get("x", 540), o.get("y", 1000)) for o in tout + ici if o.get("gen") in ("feu", "lampadaire") or o.get("gen") == "objet" and o.get("type") in SOURCES_OBJETS or o.get("gen") == "accessoire" and o.get("type") in ("lampe", "bougie") or o.get("gen") == "construction" and o.get("lumiere")]
         for o in tout:
             for fe in o.get("fenetres") or []:
                 centres.append((fe["x"] + fe["l"] / 2, fe["y"] + fe["h"] / 2))
@@ -374,6 +520,8 @@ def _cles(nom, debut):
 
 
 GENERATEURS = _generateurs()
+CONSTRUCTION_MATIERES = set(re.findall(r"(\w+): \['#[0-9a-f]{6}'", _js("construire.js")))      # les matières (couleur, fini) de construire.js
+CONSTRUCTION_FORMES = set(re.findall(r"'(\w+)'", re.search(r"const FORMES = \[(.*?)\]", _js("construire.js")).group(1)))
 OBJETS = _cles("decors.js", "const OBJETS = {")
 MEUBLES = _cles("interieur.js", "const MEUBLES = {")
 ARBRES = (_cles("nature.js", "const ESPECES = {") - {"defaut"}) | {"chene", "pin", "figuier"}

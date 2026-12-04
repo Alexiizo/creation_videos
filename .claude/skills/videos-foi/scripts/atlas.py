@@ -87,6 +87,9 @@ TETES = [
     ("queue", visage(silhouette="femme", age="jeune", tete=1.3, peau="#8a5a3c", cheveux={"style": "queue", "couleur": "#1a120d"}, haut={"couleur": "#6b7898", "col": "rond"})),
     ("vieux", visage(silhouette="homme", age="age", peau="#a8704a", cheveux={"style": "degarni", "couleur": "#d8d2c8"}, barbe={"style": "longue", "couleur": "#e8e2d6"}, haut=dict(TUNIQUE, couleur="#efe6d6"), bas=None)),
     ("mi_long", visage(silhouette="homme", age="jeune", peau="#c08a62", cheveux={"style": "mi_long", "couleur": "#2b1d14"}, haut=dict(TUNIQUE, couleur="#6f8fa8"), bas=None)),
+    # 03/12 : la barbe naissante (une ombre fondue, pas un museau) et les reflets des cheveux courts (dans le sens des mèches)
+    ("naissante", visage(silhouette="homme", age="adulte", tete=1.3, peau="#c08a62", cheveux={"style": "court", "couleur": "#231a15"},
+                         barbe={"style": "naissante", "couleur": "#231a15"}, haut={"couleur": "#7a3b3b", "col": "rond"})),
 ]
 HUMEURS = [(0, "neutre"), (35, "joie"), (35, "pleure"), (75, "triste"), (20, "peur")]
 

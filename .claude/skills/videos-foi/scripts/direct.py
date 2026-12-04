@@ -1,5 +1,5 @@
 """Le film EN DIRECT : le JSON d'une vidéo, résolu (temps, mots, caméra…) comme pour un rendu, sans rien rendre, et son son
-(voix + musique + sons de montage). Sert à l'atelier (atelier.py). Rien n'est recalculé tant que rien n'a changé."""
+(la voix, et le morceau choisi s'il y en a un). Sert à l'atelier (atelier.py). Rien n'est recalculé tant que rien n'a changé."""
 import hashlib
 import json
 import os
@@ -19,7 +19,7 @@ class FilmDirect:
         self.chemin, self.charte = os.path.abspath(chemin), charte
         self.dossier = os.path.dirname(self.chemin)
         self.travail = os.path.join(self.dossier, ".studio")
-        self.verrou, self.verrou_son = threading.RLock(), threading.Lock()      # (composer la musique ne fait pas attendre l'image)
+        self.verrou, self.verrou_son = threading.RLock(), threading.Lock()      # (mixer le son ne fait pas attendre l'image)
         self._resolu = self._audio = self._tms = None
         self._v_resolu = self._v_audio = self._v_tms = None
 
@@ -30,9 +30,9 @@ class FilmDirect:
         return d if os.path.isdir(d) else None
 
     def version(self):
-        """Change dès que le JSON ou un fichier de voix change."""
+        """Change dès que le JSON, un fichier de voix ou le morceau de musique change (la page reprend alors le son)."""
         h = hashlib.sha1()
-        for f in [self.chemin] + ([os.path.join(self.voix, x) for x in sorted(os.listdir(self.voix))] if self.voix else []):
+        for f in [self.chemin, os.path.join(self.dossier, FILM.MUSIQUE)] + ([os.path.join(self.voix, x) for x in sorted(os.listdir(self.voix))] if self.voix else []):
             try:
                 h.update(f"{f}:{os.path.getmtime(f)}".encode())
             except OSError:
@@ -70,6 +70,9 @@ class FilmDirect:
                 film.update(_version=v, _tms=tms, _total=total, _notes=notes + [f"mot introuvable : {m}" for m in manquants])
             except SystemExit as e:                      # (film.py signale une faute de l'auteur par sys.exit)
                 film = {"erreur": str(e), "_version": v}
+            except subprocess.CalledProcessError as e:     # (un fichier audio abîmé : on dit lequel, l'atelier reste debout)
+                audio = e.cmd[e.cmd.index("-i") + 1] if isinstance(e.cmd, list) and "-i" in e.cmd else ""
+                film = {"erreur": f"un fichier audio ne se lit pas{f' ({os.path.basename(os.path.dirname(audio))}/{os.path.basename(audio)})' if audio else ''} : enregistre-le de nouveau ou remplace-le", "_version": v}
             except (ValueError, KeyError, TypeError, OSError) as e:
                 film = {"erreur": f"{type(e).__name__} : {e}", "_version": v}
             self._resolu, self._v_resolu = film, v
@@ -86,7 +89,7 @@ class FilmDirect:
             os.makedirs(self.travail, exist_ok=True)
             complete = os.path.join(self.travail, "voix_complete.wav")
             voix = complete if self.voix and VP.fichiers(film, self.voix) and os.path.exists(complete) else None
-            wav = FILM.mixer_lumiere(film, film["_tms"], film["_total"], voix, None, self.travail)
+            wav = FILM.mixer_son(film, film["_tms"], film["_total"], voix, FILM.musique_de(self.dossier), self.travail)
             with open(wav, "rb") as f:
                 self._audio, self._v_audio = f.read(), film["_version"]
             return self._audio

@@ -7,19 +7,25 @@
     python vf.py verifier videos/v04          la Parole, le message, la structure (avant tout)
     python vf.py interface                    l'ATELIER : tout l'outil dans le navigateur (ou double-clic sur « Ouvrir l'atelier »)
     python vf.py studio videos/v04            l'atelier, ouvert sur cette vidéo
+    python vf.py idees [--theme "…"]          Claude propose des idées de vidéos (calendrier, déjà fait, web) → videos/propositions.json
+    python vf.py analyser [--video v01]       Claude relit les vidéos publiées et leurs chiffres → videos/analyses.json (page Analyse)
+    python vf.py session [--court]          ce qu'Alexis fait dans l'atelier en ce moment (pour Claude)
+    python vf.py vue                          l'image exacte qu'il regarde → videos/.atelier/vue.png
+    python vf.py bible "Marc 5:21-43"         la Segond 1910 (aussi --jesus, --chercher "…", --verifier "Jean 3:16" "texte")
     python vf.py apercu videos/v04 [3,5]      images de contrôle (planche.png) + cadrage contrôlé sur tout le plan
     python vf.py voix videos/v04 [--plan 7] [--modele eleven_v3]   la voix ElevenLabs, un fichier par plan
-    python vf.py rendu videos/v04 [--musique fond.mp3]             le MP4 final (videos/v04/rendu/video.mp4)
+    python vf.py rendu videos/v04 [--musique fond.mp3]             le MP4 final (videos/v04/rendu/video.mp4) : la voix, et un vrai morceau dessous s'il y en a un
     python vf.py livrables videos/v04         description, hashtags, commentaire à épingler, ligne de journal
     python vf.py tout videos/v04 [--forcer]   vérifier → voix → aperçu + contrôles → rendu → livrables (s'arrête au 1er souci)
+    python vf.py finir videos/v04 [--forcer]  la même chose sans la voix (l'atelier : « Créer la vidéo »)
     python vf.py empaqueter                   dist/videos-foi.skill (à téléverser sur claude.ai)
 
 Améliorer le moteur sans rien casser :
     python vf.py banc etreinte                un banc d'essai d'animation (scripts/film/test/bancs/) → bancs/etreinte.png
     python vf.py tests                        les tests du moteur (chaque défaut connu a son témoin)
     python vf.py atlas [--figer]              l'atlas de précision : toutes les poses × 3 vues × 3 personnages + les meubles → bancs/atlas/
-    python vf.py reference videos/exemple-trop-loin   fige les images de contrôle (videos/…/reference/)
-    python vf.py comparer videos/exemple-trop-loin    refait l'aperçu et montre ce qui a changé depuis la référence
+    python vf.py reference                    fige les images de contrôle de l'exemple (exemple/reference/), après les avoir REGARDÉES
+    python vf.py comparer                     refait l'aperçu de l'exemple et montre ce qui a changé depuis la référence
 
 Le moteur et le savoir-faire sont dans .claude/skills/videos-foi/ (le skill, chargé tout seul par Claude Code).
 La charte vivante du projet (DA, voix, leçons apprises) : charte.md, à la racine.
@@ -35,6 +41,9 @@ SKILL = os.path.join(RACINE, ".claude", "skills", "videos-foi")
 S = os.path.join(SKILL, "scripts")
 BANCS = os.path.join(S, "film", "test", "bancs")
 CHARTE = os.path.join(RACINE, "charte.md")
+# l'exemple de référence du moteur (« Trop loin pour revenir ? ») : hors de videos/, il n'est ni dans la liste de l'atelier,
+# ni à un clic de la corbeille ; ses images figées (exemple/reference/) disent ce qu'un changement du moteur a changé
+EXEMPLE = os.path.join(RACINE, "exemple")
 PY = sys.executable
 MOMENTS_APERCU = "0.35,0.9"
 # rendu : 4 navigateurs suffisent (mesuré le 24/11 : la carte graphique sature, 4, 6 ou 8 workers vont aussi vite)
@@ -77,15 +86,18 @@ def docteur():
     pw = shutil.which("node") and subprocess.run(["node", "-e", "require('playwright')"], cwd=os.path.join(S, "film"),
                                                   capture_output=True).returncode == 0
     test("Playwright + Chromium", pw, "relance l'installateur (npm install && npx playwright install chromium)")
-    print("Optionnels (qualité) :")
-    try:
-        from noyau import musique as MU
-        sf = MU.soundfont()
-        print(("  ✓ " if sf else "  · ") + "vrai piano (FluidSynth + SoundFont)" + (f" : {sf}" if sf else " — sinon piano de synthèse (installateur)"))
-    except ImportError as e:
-        print(f"  · vrai piano : impossible à vérifier tant que {e.name} manque (voir plus haut)")
-    cle = cle_elevenlabs()
-    print(("  ✓ " if cle else "  · ") + "clé ElevenLabs dans .env" + ("" if cle else " — sinon voix à générer à la main"))
+    print("Optionnels :")
+    from voix import etat_cle                   # (la clé essayée pour de vrai : présente ne veut pas dire valable)
+    valable, info = etat_cle(RACINE)
+    if valable:
+        print(f"  ✓ clé ElevenLabs valable ({info:,} caractères restants)".replace(",", " ") if info is not None
+              else "  ✓ clé ElevenLabs valable (pour voir tes caractères restants, donne-lui aussi l'accès « Utilisateur » : facultatif)")
+    elif valable is False:
+        print(f"  ✗ clé ElevenLabs refusée → {info}")
+    else:
+        print("  · clé ElevenLabs " + (f"dans .env, pas vérifiée : {info}" if info else "absente — sinon voix sur le site ElevenLabs, puis « Importer ma voix »"))
+    from noyau import claude as CL
+    print(("  ✓ " if CL.exe() else "  · ") + "Claude Code en ligne de commande (Claude dans l'atelier, idées)" + ("" if CL.exe() else " — sinon on lui écrit dans une conversation"))
     print("Prêt." if ok else "Il manque des outils obligatoires.")
 
 
@@ -105,7 +117,7 @@ def nouvelle(nom):
     if os.path.exists(f):
         sys.exit(f"{f} existe déjà")
     open(f, "w", encoding="utf-8").write('{\n "titre": "",\n "type_video": "recit",\n "passage": "",\n "pont": {"ref": ""},\n'
-                                          ' "style": {"format": "lumiere", "grain": 0.05, "musique": {"tonalite": "G", "tempo": 70, "humeur": "espoir"}},\n'
+                                          ' "style": {"format": "lumiere", "grain": 0.05},\n'
                                           ' "mots_par_seconde": 3.0,\n "personnages": {},\n "lieux": {},\n "plans": []\n}\n')
     print(f"Créé : {f} — demande à Claude d'écrire la vidéo (skill videos-foi).")
 
@@ -115,7 +127,7 @@ def empaqueter():
     # la charte du projet (avec les leçons apprises) part avec le skill
     shutil.copy(CHARTE, os.path.join(SKILL, "assets", "charte.md"))
     # l'exemple du skill EST celui du projet (une seule source : il ne peut plus prendre de retard)
-    ex = os.path.join(RACINE, "videos", "exemple-trop-loin")
+    ex = EXEMPLE
     for src, dst in (("video.json", "film.json"), ("video_voix.txt", "film_voix.txt"), ("video_voix_elevenlabs.txt", "film_voix_elevenlabs.txt")):
         if os.path.exists(os.path.join(ex, src)):
             shutil.copy(os.path.join(ex, src), os.path.join(SKILL, "assets", "exemple-film", dst))
@@ -137,8 +149,9 @@ def banc(nom):
     if not os.path.exists(cas):
         dispo = ", ".join(sorted(f[:-5] for f in os.listdir(BANCS) if f.endswith(".json")))
         sys.exit(f"Banc inconnu : {nom} — bancs : {dispo}")
-    sortie = os.path.join(RACINE, "bancs", os.path.splitext(os.path.basename(cas))[0] + ".png")
-    return lancer(os.path.join(S, "banc.py"), cas, "--sortie", sortie, arret=False)
+    base = os.path.join(RACINE, "bancs", os.path.splitext(os.path.basename(cas))[0])
+    # la planche, et chaque image en taille réelle à côté (bancs/<nom>/t_….png) : le dessin se juge en taille réelle
+    return lancer(os.path.join(S, "banc.py"), cas, "--sortie", base + ".png", "--images", base, arret=False)
 
 
 def apercu(d, f, plans=None):
@@ -154,8 +167,19 @@ def apercu(d, f, plans=None):
     return [x.strip() for x in r.stdout.splitlines() if "!!" in x]
 
 
+RELANCE = 75                                     # l'atelier sort avec ce code quand son code a changé : on le relance aussitôt
+
+
 def interface(autres):
-    lancer(os.path.join(S, "atelier.py"), "--racine", RACINE, "--bible", CHARTE, *autres)
+    """L'atelier ; quand Claude change son code, il se relance tout seul (même adresse, même onglet, même jeton)."""
+    import secrets
+    env = dict(os.environ, ATELIER_JETON=os.environ.get("ATELIER_JETON") or secrets.token_urlsafe(24))
+    while True:
+        r = subprocess.run([PY, os.path.join(S, "atelier.py"), "--racine", RACINE, "--bible", CHARTE, *autres], cwd=RACINE, env=env)
+        if r.returncode != RELANCE:
+            sys.exit(r.returncode)
+        print("Le code de l'atelier a changé : je le relance.")
+        env["ATELIER_RELANCE"] = "1"                 # (sans rouvrir d'onglet : la page se reconnecte toute seule)
 
 
 def rendu(d, f, autres):
@@ -168,24 +192,27 @@ def rendu(d, f, autres):
            "--workers", str(WORKERS), *voix, *autres)
 
 
-def tout(d, f, autres):
-    """De bout en bout, en s'arrêtant à la première chose à corriger (--forcer : rendre malgré les alertes)."""
+def finir(d, f, autres, avec_voix=False):
+    """Jusqu'au MP4 et à ses textes de publication, en s'arrêtant à la première chose à corriger (--forcer : rendre malgré
+    les alertes des images). « finir » (l'atelier : « Créer la vidéo ») ne touche pas à la voix, qui est payante et se
+    demande à part ; « tout » la génère aussi."""
     forcer = "--forcer" in autres
     autres = [x for x in autres if x != "--forcer"]
-    print("== 1/5 Vérifier (la Parole, le message, la structure)")
+    n, total = iter(range(1, 6)), 5 if avec_voix else 4
+    print(f"== {next(n)}/{total} Vérifier (la Parole, le message, la structure)")
     lancer(os.path.join(S, "verifier_film.py"), f, "--bible", CHARTE)
-    if cle_elevenlabs():
-        print("== 2/5 Voix (ElevenLabs : seuls les plans changés sont refaits)")
+    if avec_voix and cle_elevenlabs():
+        print(f"== {next(n)}/{total} Voix (ElevenLabs : seuls les plans changés sont refaits)")
         lancer(os.path.join(S, "voix.py"), f)
-    else:
-        print("== 2/5 Voix : pas de clé ElevenLabs dans .env — voix à générer à la main, sinon brouillon aux durées estimées")
-    print("== 3/5 Aperçu et contrôles (cadrage, sauts)")
+    elif avec_voix:
+        print(f"== {next(n)}/{total} Voix : pas de clé ElevenLabs dans .env — voix à générer à la main, sinon brouillon aux durées estimées")
+    print(f"== {next(n)}/{total} Contrôle des images (cadrage, sauts)")
     alertes = apercu(d, f)
     if alertes and not forcer:
-        sys.exit(f"{len(alertes)} alerte(s) à corriger avant le rendu (ou : python vf.py tout {os.path.relpath(d, RACINE)} --forcer)")
-    print("== 4/5 Rendu (seuls les plans changés sont re-rendus)")
+        sys.exit(f"{len(alertes)} image(s) à revoir avant le MP4 (ou : python vf.py {'tout' if avec_voix else 'finir'} {os.path.relpath(d, RACINE)} --forcer)")
+    print(f"== {next(n)}/{total} Le MP4 (seuls les plans changés sont refaits)")
     rendu(d, f, autres)
-    print("== 5/5 Livrables")
+    print(f"== {next(n)}/{total} Les textes de publication")
     lancer(os.path.join(S, "livrables.py"), f, arret=False)
 
 
@@ -202,6 +229,16 @@ def principal():
         return empaqueter()
     if cmd == "interface":
         return interface(reste)
+    if cmd == "idees":
+        sys.exit(lancer(os.path.join(S, "idees.py"), "--racine", RACINE, *reste, arret=False))
+    if cmd == "analyser":
+        sys.exit(lancer(os.path.join(S, "analyse.py"), "--racine", RACINE, *reste, arret=False))
+    if cmd == "session":
+        sys.exit(lancer(os.path.join(S, "session.py"), "--racine", RACINE, *reste, arret=False))
+    if cmd == "vue":
+        sys.exit(lancer(os.path.join(S, "session.py"), "--racine", RACINE, "--bible", CHARTE, "--vue", arret=False))
+    if cmd == "bible":
+        sys.exit(lancer(os.path.join(S, "bible.py"), *reste, arret=False))
     if cmd == "tests":
         sys.exit(subprocess.run([PY, "-m", "unittest", "discover", "-s", os.path.join(S, "tests"), *reste], cwd=RACINE).returncode)
     if cmd == "atlas":
@@ -210,6 +247,8 @@ def principal():
         if not reste:
             sys.exit("Indique le banc, ex. : python vf.py banc etreinte")
         sys.exit(banc(reste[0]))
+    if not reste and cmd in ("reference", "comparer"):
+        reste = [EXEMPLE]
     if not reste:
         sys.exit("Indique le dossier de la vidéo, ex. : python vf.py studio videos/v04")
     d, f = dossier_video(reste[0])
@@ -227,7 +266,9 @@ def principal():
     elif cmd == "livrables":
         lancer(os.path.join(S, "livrables.py"), f)
     elif cmd == "tout":
-        tout(d, f, autres)
+        finir(d, f, autres, avec_voix=True)
+    elif cmd == "finir":
+        finir(d, f, autres)
     elif cmd == "reference":
         apercu(d, f)
         lancer(os.path.join(S, "non_regression.py"), "figer", os.path.join(d, "apercu"), os.path.join(d, "reference"))

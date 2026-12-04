@@ -7,7 +7,7 @@ l'étiquette « contenu généré par l'IA », ligne de journal (SKILL.md § 7).
 Tout vient du JSON de la vidéo : "titre", "type_video", "passage", "pont", "levier" et le bloc "livrables" que Claude
 écrit avec le script :
     "livrables": {"numero": 4, "description": "…", "hashtag": "#pardon", "situation": "…", "invitation": "prière",
-                  "commentaire": "…"}        (sans "commentaire" : celui de la charte)
+                  "commentaire": "…"}        (écrit pour CETTE vidéo : jamais le même partout)
 Ce qui manque est signalé « À ÉCRIRE » ; une description de plus de 150 caractères, ou un appât dans la description
 ou le commentaire (mêmes interdits que le vérificateur), est une ERREUR (code de sortie 1).
 """
@@ -22,7 +22,6 @@ from noyau import foi as V  # noqa: E402
 
 LONGUEUR_MAX = 150
 HASHTAGS = "#jesus #bible #foi #dieu"
-COMMENTAIRE = "Écris “prie pour moi” et je prierai pour toi 🙏"
 A_ECRIRE = "À ÉCRIRE"
 
 
@@ -44,7 +43,8 @@ def livrables(film):
     desc = champ(lv.get("description"), "description")
     if lv.get("description") and len(lv["description"]) > LONGUEUR_MAX:
         err.append(f"description de {len(lv['description'])} caractères (au plus {LONGUEUR_MAX})")
-    com = lv.get("commentaire") or COMMENTAIRE
+    # le commentaire à épingler s'écrit pour CETTE vidéo, comme sa description (Alexis, 30/11 : rien de tout fait, partout pareil)
+    com = champ(lv.get("commentaire"), "commentaire à épingler, écrit pour cette vidéo")
     for nom, texte in (("description", lv.get("description") or ""), ("commentaire", com)):
         err += [f"{nom} : {r}" for r in appats(texte)]
     tags = f"{HASHTAGS} {champ(lv.get('hashtag'), 'hashtag lié à la situation')}"

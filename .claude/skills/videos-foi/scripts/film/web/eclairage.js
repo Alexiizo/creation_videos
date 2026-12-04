@@ -116,6 +116,9 @@
       else if (o.gen === 'objet' && o.allume !== false && (o.type !== 'abribus' || o.allume) && G.MONDE.OBJETS_LUMIERE[o.type]) {
         const [kx, ky, coul] = G.MONDE.OBJETS_LUMIERE[o.type], d = G.MONDE.OBJETS[o.type].d, cm = G.MONDE.OBJETS_CM;
         out.push({ x: (o.x ?? 400) + (o.l ?? d[0] * cm) * kx, y: (o.y ?? 1500) - (o.h ?? d[1] * cm) * ky, couleur: o.couleur2 || coul });
+      } else if (o.gen === 'construction' && o.lumiere && o.allume !== false) {      // une lampe construite sur mesure éclaire aussi
+        const l = G.MONDE.construction?.lumiere(o);
+        if (l) out.push(l);
       } else if (o.gen === 'lampadaire' && o.allume !== false) out.push({ x: (o.x ?? 540) + (o.sens ?? 1) * (o.h ?? 430) * .16, y: (o.y ?? 1500) - 160, couleur: o.lumiere || '#ffd9a0' });
       else if (o.gen === 'accessoire' && ['lampe', 'bougie'].includes(o.type) && o.allume !== false) out.push({ x: o.x ?? 540, y: o.y ?? 1500, couleur: '#ffcf7a' });
     }

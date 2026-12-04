@@ -10,6 +10,10 @@
   let svg, slots, html, sousPapier, papierEl;
   // format « papier » : illustration en haut (HP px), papier déchiré en bas avec le texte dit, mot à mot
   let PAPIER = false, HP = 1920, CY = 960, FEN = null;
+  // ce que montrent VRAIMENT TikTok et Instagram (mesuré le 30/11 sur les écrans d'Alexis, iPhone 19,5:9) : la vidéo 9:16
+  // remplit la hauteur, ses côtés sont coupés (≈ 97 px chacun), la barre d'état et « Reels » / « Rechercher » couvrent le haut,
+  // la colonne de boutons (profil, j'aime, commentaires, partage) le bord droit, le nom et la légende le bas
+  const ZONE_SURE = { haut: 240, bas: 1480, gauche: 100, droite: 980, boutons: { x: 860, y0: 830, y1: 1700 } };
 
   function el(tag, attrs, parent) {
     const e = document.createElementNS(NS, tag);
@@ -21,14 +25,15 @@
   function charger(data) {
     D = data;
     svg = document.getElementById('monde');
-    svg.innerHTML = ''; for (const k in cache) delete cache[k]; FEN = null;      // (l'atelier recharge le film à chaque retouche)
+    svg.innerHTML = ''; for (const k in cache) delete cache[k]; vignettes.clear(); FEN = null;      // (l'atelier recharge le film à chaque retouche)
     html = document.getElementById('textes');
     sousPapier = document.getElementById('sous_papier');
     papierEl = document.getElementById('papier');
     PAPIER = ['lumiere', 'papier'].includes((D.style || {}).format || 'lumiere');     // « plein_ecran » : l'ancien format
     if (PAPIER) {
-      FEN = Object.assign({ x0: 46, x1: 1034, haut: 70, bas: 1130 }, D.style.fenetre || {});
-      HP = FEN.bas; CY = (FEN.haut + FEN.bas) / 2;
+      FEN = Object.assign({ x0: 120, x1: 960, haut: 245, bas: 1146 }, D.style.fenetre || {});      // REF_FEN réduite d'un même facteur (840/988) : la même arche, entière      // dans la zone que montrent TikTok et Instagram (ZONE_SURE)
+      HP = FEN.bas; CY = (REF_FEN.haut + REF_FEN.bas) / 2;      // (la caméra compose dans REF_FEN ; versEcran la réduit dans FEN)
+      placerDansLaFenetre(D);
       construireLumiere();
     }
     const defs = el('defs', { id: 'defs_film' }, svg);
@@ -66,9 +71,10 @@
   const CERNE_ACTIF = 2.5;            // px : le liseré d'encre du mot actif sur un panneau clair     // luminance du fond au-delà de laquelle le panneau est « clair »
 
   // ------------------------------------------------------------------ construction d'un plan (une fois)
-  function construire(i) {
+  // i : le rang du plan — ou la clé d'une scène qui n'est pas dans la liste (une image dans l'image), donnée par p
+  function construire(i, p = D.plans[i]) {
     if (cache[i]) return cache[i];
-    const p = D.plans[i];
+    const graine = typeof i === 'number' ? i : [...String(i)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7);
     const lieu = Object.assign({}, (D.lieux || {})[p.lieu] || {});
     const root = document.createElementNS(NS, 'g');
     const items = [];
@@ -128,7 +134,7 @@
       if (!P) throw new Error(`personnage inconnu : ${a.id} (plan ${i + 1})`);
       const y0 = a.y ?? sol.y_ref ?? 1500;
       const A = {
-        id: `p${i}a${k}${a.id}`, M: P._M, x0: a.x ?? 540, y0, sens: a.sens ?? 1, seed: (k + 1) * 13 + i,
+        id: `p${i}a${k}${a.id}`, M: P._M, x0: a.x ?? 540, y0, sens: a.sens ?? 1, seed: (k + 1) * 13 + graine,
         echelle: (a.echelle ?? 1) * (aSol && a.perspective !== false ? (sol.echelle ?? 1) : 1),
         ech_y: aSol && a.perspective !== false ? ech_y : null, dy: a.dy || 0, t0: p.debut,
         visemes: a.levres !== false ? (D.visemes || null) : null, ombre: a.ombre, opacite_ombre: a.opacite_ombre, actions: [],
@@ -178,7 +184,9 @@
       ac.regard_cible = [lui[0] - moi[0], lui[1] - moi[1]];
     }
     if (p.camera) p.camera = suivreTransitions(p.camera, parId);
-    for (const key of (p.camera || [])) if (key.cadre) Object.assign(key, cadrer(key, parId, p));
+    const parChose = {};                                           // les choses qu'on peut cadrer : celles qui ont un "id"
+    for (const it of items) { const o = it.objet || it.couche; if (o?.id && !parChose[o.id]) parChose[o.id] = it; }
+    for (const key of (p.camera || [])) if (key.cadre) Object.assign(key, cadrer(key, parId, p, parChose));
     const ordre = (u, v) => u.d - v.d || u.z - v.z;
     // une petite foule ne montre jamais une moitié de personne : qui serait coupé par le bord (au début ou à la fin du plan)
     // n'est pas là
@@ -216,6 +224,7 @@
   const EXPO_JOUR = .95, PENOMBRE = .3;
   // ce qui se pose au sol par son pied (y) : il passe devant ou derrière les personnages selon ce pied
   const POSES_PAR_LE_PIED = ['meuble', 'arbre', 'rochers', 'batiment', 'volume', 'animal', 'auge', 'feu', 'accessoire', 'lampadaire', 'puits', 'tombeau', 'croix', 'objet'];
+  const QUEUE_BULLE = 1.45;          // la queue d'une bulle de pensée (ses petits ronds) descend jusque-là sous son centre, en rayons
   const ECART_BULLE = .92;           // la bulle reste à au moins ça du centre de la tête (en demi-hauteurs de tête)
   const DE_DOS = -.05;             // le visage regarde au fond (cosinus) : on ne le mesure pas
   const MARGE_TEXTE = 34, MARGE_BADGE = 70, LARGE_LETTRE = .66;     // px entre l'étiquette et les bords de l'arche ; largeur moyenne d'une capitale (part du corps)
@@ -227,6 +236,31 @@
   const PLANS_CAM = {               // hauteur du (des) personnage(s) à l'écran, hauteur du visage à l'écran
     ensemble: [420, 1000], large: [640, 880], moyen: [1050, 760], americain: [1350, 760], serre: [1800, 780], visage: [3000, 820],
   };
+  // la fenêtre pour laquelle les cadrages (et les "y_ecran" des scripts) ont été pensés ; la vraie peut être ailleurs (FEN)
+  const REF_FEN = { haut: 70, bas: 1130, x0: 46, x1: 1034 };
+  // UNE réduction uniforme de REF_FEN vers FEN (autour des deux centres) : chaque plan garde exactement la composition
+  // pour laquelle il a été pensé et contrôlé, plus petite et plus bas
+  const ECH_FEN = () => (FEN ? Math.min((FEN.bas - FEN.haut) / (REF_FEN.bas - REF_FEN.haut), (FEN.x1 - FEN.x0) / (REF_FEN.x1 - REF_FEN.x0)) : 1);
+  const CY_REF = (REF_FEN.haut + REF_FEN.bas) / 2, cyFen = () => (FEN ? (FEN.haut + FEN.bas) / 2 : CY_REF);
+  const versFenetre = (y) => (FEN ? cyFen() + (y - CY_REF) * ECH_FEN() : y);
+  const versFenetreX = (x) => (FEN ? 540 + (x - 540) * ECH_FEN() : x);
+  const versEcran = ([x, y]) => [versFenetreX(x), versFenetre(y)];
+  const depuisEcran = ([x, y]) => (FEN ? [540 + (x - 540) / ECH_FEN(), CY_REF + (y - cyFen()) / ECH_FEN()] : [x, y]);
+  const prefixeFenetre = () => (FEN ? `translate(540,${f(cyFen())}) scale(${f(ECH_FEN())}) translate(-540,${f(-CY_REF)}) ` : '');
+  // les places écrites dans un script ("y", "position" d'un graphisme) visent REF_FEN : on les reporte dans la vraie fenêtre,
+  // une seule fois (la carte et la frise se placent déjà d'après la fenêtre)
+  const PLACES_PROPRES = new Set(['carte', 'frise']);
+  // la taille des graphismes dessinés pour REF_FEN (une note, une liste, une comparaison, une carte de verset) suit la fenêtre
+  const ECH_GRAPHISME = ECH_FEN;
+  function placerDansLaFenetre(d) {
+    if (d._places_fenetre) return;
+    d._places_fenetre = true;
+    for (const p of d.plans || []) for (const g of p.graphiques || []) {
+      if (PLACES_PROPRES.has(g.type)) continue;
+      if (typeof g.y === 'number') g.y = Math.round(versFenetre(g.y));
+      if (Array.isArray(g.position) && g.position.length === 2) g.position = versEcran(g.position).map(Math.round);
+    }
+  }
   const PLANS_PAPIER = (hp) => ({     // dans le panneau illustration (hauteur hp)
     ensemble: [hp * .32, hp * .6], large: [hp * .64, hp * .4], moyen: [hp * 1.0, hp * .36], americain: [hp * 1.25, hp * .35], serre: [hp * 1.7, hp * .38], visage: [hp * 2.7, hp * .44],
   });
@@ -266,27 +300,94 @@
     for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 9973;
     return 1 + h % (RIG.ATTITUDES.length - 1);
   }
-  function cadrer(key, parId, p) {
+  // PLAN DE DÉTAIL (03/12) : la caméra cadre aussi une CHOSE du plan (un objet, une construction, un meuble qui a un "id") — la
+  // seule assiette, l'écran du téléphone, la fenêtre des voisins : ce que dit la phrase se montre de près, l'œil ne s'endort pas.
+  // Sa place se mesure sur son dessin même (quelle que soit sa sorte) ; la part de la fenêtre qu'elle occupe dépend du plan.
+  const PART_CHOSE = { detail: .62, serre: .48, americain: .4, moyen: .32, large: .2, ensemble: .12, visage: .62 };
+  const ZOOM_DETAIL_MAX = 12;       // au-delà, un petit objet dessiné pour être vu de loin montrerait la simplicité de son trait
+  function mesurerChose(it) {
+    // (le plan n'est pas encore dans la page : on pose la chose un instant dans le SVG affiché, sans transformation = le monde)
+    const g = it.g, vide = it.dyn && !g.firstChild;
+    if (vide) g.innerHTML = MONDE.GEN[it.couche.gen](it.couche, it.id + 'm', 0);
+    const parent = g.parentNode, apres = g.nextSibling;
+    svg.appendChild(g);
+    const b = g.getBBox();
+    if (parent) parent.insertBefore(g, apres); else g.remove();
+    if (vide) g.innerHTML = '';
+    return b.width || b.height ? b : null;
+  }
+  // la tête d'un personnage (monde : x, y, r = demi-hauteur) serait-elle À MOITIÉ dans l'arche, la chose (monde : c) étant
+  // montrée à l'agrandissement zz au point (xe, ye) de la fenêtre de référence ? (un plan de détail montre la chose, des
+  // mains, un buste — jamais un demi-visage : la tête est entière, ou hors du cadre)
+  const R_ARCHE = (REF_FEN.x1 - REF_FEN.x0) / 2;
+  const hautArcheRef = (x) => Math.abs(x - 540) >= R_ARCHE ? Infinity : REF_FEN.haut + R_ARCHE - Math.sqrt(R_ARCHE * R_ARCHE - (x - 540) ** 2);
+  function teteCoupee(t, c, zz, xe, ye) {
+    const sx = xe + (t.x - c[0]) * zz, sy = ye + (t.y - c[1]) * zz, r = t.r * zz, haut = hautArcheRef(sx);
+    const dehors = sx + r <= REF_FEN.x0 || sx - r >= REF_FEN.x1 || sy + r <= haut || sy - r >= REF_FEN.bas;
+    const entiere = sx - r >= REF_FEN.x0 && sx + r <= REF_FEN.x1 && (haut - (sy - r)) / (2 * r) <= COUPE_TETE_MAX && sy + r <= REF_FEN.bas;
+    return !dehors && !entiere;
+  }
+  const APPROCHE_MAX = 1.35, MONTEE_MAX = .14;     // pour sortir une tête du cadre : s'approcher jusqu'à ×1,35, monter la chose de 14 % de la fenêtre
+  function cadrerChoses(key, choses, d = 1, tetes = []) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const b of choses) { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x + b.width); y0 = Math.min(y0, b.y); y1 = Math.max(y1, b.y + b.height); }
+    const hf = REF_FEN.bas - REF_FEN.haut, lf = REF_FEN.x1 - REF_FEN.x0, part = PART_CHOSE[key.plan || 'detail'] ?? PART_CHOSE.detail, c = [(x0 + x1) / 2, (y0 + y1) / 2];
+    // zz : l'agrandissement de la chose à l'écran ; sur un plan de profondeur d, la caméra s'y prend à zoom^d (transformCouche)
+    let zz = B.clamp(Math.min(hf * part / Math.max(20, y1 - y0), lf * part * 1.15 / Math.max(20, x1 - x0)) * (key.zoom_k ?? 1), .6, ZOOM_DETAIL_MAX);
+    let ye = key.y_ecran ?? CY + hf * .04;          // (un peu sous le milieu : le haut de l'arche respire)
+    const xe = key.x_ecran ?? 540;
+    // une tête à moitié dans le cadre : d'abord s'approcher (elle sort), sinon monter la chose dans l'image (elle sort par le haut) ;
+    // si rien n'y fait, le cadre reste tel quel et le contrôle du cadrage le dit
+    const coupe = (z, y) => d === 1 && tetes.some(t => teteCoupee(t, c, z, xe, y));
+    if (coupe(zz, ye)) {
+      const essais = [];
+      for (let z = zz * 1.05; z <= Math.min(ZOOM_DETAIL_MAX, zz * APPROCHE_MAX) + 1e-6; z *= 1.05) essais.push([z, ye]);
+      if (key.y_ecran === undefined) for (let y = ye - hf * .02; y >= ye - hf * MONTEE_MAX - 1e-6; y -= hf * .02) essais.push([zz, y]);
+      const bon = essais.find(([z, y]) => !coupe(z, y));
+      if (bon) [zz, ye] = bon;
+    }
+    const px = c[0] - (xe - 540) / zz, py = c[1] - (ye - CY) / zz;
+    return { x: 540 + (px - 540) / d + (key.dx || 0), y: CY + (py - CY) / d + (key.dy || 0), zoom: Math.pow(zz, 1 / d), _detail: true };
+  }
+  // la caméra est-elle sur un plan de détail à l'instant tp du plan (ou en train d'y aller en douceur) ?
+  const enDetail = (p, tp) => {
+    let a = null, b = null;
+    for (const c of p.camera || []) if ((c.t ?? 0) <= tp + 1e-3) a = c; else if (!b) b = c;
+    return !!(a?._detail || (b?._detail && !b.coupe));
+  };
+  function cadrer(key, parId, p, parChose = {}) {
     const ids = Array.isArray(key.cadre) ? key.cadre : [key.cadre];
+    const aCadrer = ids.filter(id => !parId[id] && parChose[id]), choses = aCadrer.map(id => mesurerChose(parChose[id])).filter(Boolean);
+    if (choses.length && choses.length === ids.length) {       // seulement des choses : un plan de détail (les têtes du plan : entières ou dehors)
+      const tetes = Object.values(parId).filter(it => !it.spec.hors_champ_ok).map(it => {
+        const r = PERSO.rendre(it.acteur, key.t ?? 0, { sans_secondaire: true });
+        return { x: r.tete[0], y: r.tete[1], r: it.acteur.M.L.ty * r.ech };
+      });
+      return cadrerChoses(key, choses, parChose[aCadrer[0]].d || 1, tetes);
+    }
     let x0 = Infinity, x1 = -Infinity, Hd = 0, ty = 0, n = 0, bas = 0;
+    for (const b of choses) { x0 = Math.min(x0, b.x + b.width * .2); x1 = Math.max(x1, b.x + b.width * .8); }      // (une chose avec quelqu'un : elle entre dans le cadre)
     for (const id of ids) {
+      if (!parId[id] && parChose[id]) continue;
       const it = parId[id];
-      if (!it) throw new Error(`caméra : « ${id} » n'est pas un acteur de ce plan`);
+      if (!it) throw new Error(`caméra : « ${id} » n'est ni un acteur ni une chose (avec un "id") de ce plan — choses : ${Object.keys(parChose).join(', ') || 'aucune'}`);
       const r = PERSO.rendre(it.acteur, key.t ?? 0, { sans_secondaire: true });
       x0 = Math.min(x0, r.tete[0]); x1 = Math.max(x1, r.tete[0]);
       Hd = Math.max(Hd, 99.5 * it.acteur.M.u * r.ech);      // sa hauteur DEBOUT à cet endroit (assis : même cadre)
       ty += r.tete[1]; n++;
       bas += (r.y - r.tete[1]) / Math.max(1, 99.5 * it.acteur.M.u * r.ech);          // où est sa tête : 0 au sol, ≈ 1 debout
     }
-    const TAB = PAPIER ? PLANS_PAPIER(HP) : PLANS_CAM;
-    const P = TAB[key.plan || 'moyen'] || TAB.moyen;
+    if (!n) throw new Error(`caméra : rien à cadrer — « ${ids.join(', ')} » n'a pas de dessin dans ce plan`);
+    // dans l'arche, le cadrage est pensé pour la première fenêtre (REF_FEN) et SUIT la fenêtre où qu'elle soit : un plan moyen
+    // en occupe la même part, le visage y tombe au même endroit (30/11 : l'arche est descendue dans la zone que montrent les applis)
+    const TAB = PAPIER ? PLANS_PAPIER(REF_FEN.bas) : PLANS_CAM, P = TAB[key.plan === 'detail' ? 'serre' : key.plan || 'moyen'] || TAB.moyen;
     let z = P[0] / Math.max(30, Hd) * (key.zoom_k ?? 1);
     if (x1 - x0 > 1) z = Math.min(z, (key.largeur_max ?? 760) / (x1 - x0 + 160));
     z = B.clamp(z, .6, 6);
     // un corps au sol (prosterné, allongé) se cadre plus bas et plus près : la tête en haut, il ne restait que du sol
     const auSol = B.clamp((TETE_AU_SOL - bas / n) / TETE_AU_SOL);
     if (!key.zoom_k) z = B.clamp(z * (1 + .3 * auSol), .6, 6);
-    const hy = ty / n, ye = key.y_ecran ?? (PAPIER ? P[1] + (HP * .58 - P[1]) * auSol : P[1]), xe = key.x_ecran ?? 540;
+    const hy = ty / n, ye = key.y_ecran ?? (PAPIER ? P[1] + (REF_FEN.bas * .58 - P[1]) * auSol : P[1]), xe = key.x_ecran ?? 540;
     return { x: (x0 + x1) / 2 - (xe - 540) / z + (key.dx || 0), y: hy - (ye - CY) / z + (key.dy || 0), zoom: z };
   }
   // La caméra suit un personnage qui change de hauteur (il se lève, s'assoit, se penche) : une clé « cadre » posée
@@ -333,12 +434,12 @@
   function transformCouche(cam, d) {
     const z = Math.pow(cam.zoom, d);
     const px = 540 + (cam.x - 540) * d, py = CY + (cam.y - CY) * d;
-    return `translate(540,${f(CY + surHorizon(cam, d))}) rotate(${f(cam.rot * Math.min(1, d))}) scale(${f(z)}) translate(${f(-px)},${f(-py)})`;
+    return `${prefixeFenetre()}translate(540,${f(CY + surHorizon(cam, d))}) rotate(${f(cam.rot * Math.min(1, d))}) scale(${f(z)}) translate(${f(-px)},${f(-py)})`;
   }
 
   // ------------------------------------------------------------------ rendu d'un plan à l'instant tp
-  function rendrePlan(i, tp, slot) {
-    const c = construire(i);
+  function rendrePlan(i, tp, slot, plan) {
+    const c = construire(i, plan);
     if (slot.firstChild !== c.root) { slot.innerHTML = ''; slot.appendChild(c.root); }
     const p = c.p, cam = camera(p, tp);
     const foc = p.mise_au_point ?? 1, dof = p.flou_profondeur ?? D.style?.flou_profondeur ?? (PAPIER ? 0 : 1);
@@ -424,9 +525,9 @@
   // un point du monde (coordonnées du lieu) → l'écran, avec la caméra du plan
   const ecran = (cam, pt, d = 1) => {
     const z = Math.pow(cam.zoom, d), px = 540 + (cam.x - 540) * d, py = CY + (cam.y - CY) * d;
-    return [540 + (pt[0] - px) * z, CY + surHorizon(cam, d) + (pt[1] - py) * z];
+    return versEcran([540 + (pt[0] - px) * z, CY + surHorizon(cam, d) + (pt[1] - py) * z]);
   };
-  const mondeDe = (cam, [x, y], d = 1) => { const z = Math.pow(cam.zoom, d); return [540 + (cam.x - 540) * d + (x - 540) / z, CY + (cam.y - CY) * d + (y - CY - surHorizon(cam, d)) / z]; };
+  const mondeDe = (cam, e, d = 1) => { const [x, y] = depuisEcran(e), z = Math.pow(cam.zoom, d); return [540 + (cam.x - 540) * d + (x - 540) / z, CY + (cam.y - CY) * d + (y - CY - surHorizon(cam, d)) / z]; };
   // le chemin de lumière sur l'eau reste sous l'astre, qui ne bouge pas avec la même profondeur
   const suivre = (c, cam, d) => c.suit ? Object.assign({}, c, { astre_x: mondeDe(cam, ecran(cam, [c.suit.x, c.suit.y], c.suit.d), d)[0] }) : c;
   // une flèche part au bord de ce qui est écrit, jamais à travers (ni sa note, ni celle d'en dessous)
@@ -465,7 +566,7 @@
     for (const m of mots) if (m.t - .06 <= tp) g = m.groupe;
     const du = mots.filter(m => m.groupe === g);
     const long = du.map(m => m.texte).join(' ').length;
-    const fs = long > 52 ? 66 : long > 38 ? 74 : long > 24 ? 82 : 90;
+    const fs = long > 52 ? 59 : long > 38 ? 67 : long > 24 ? 74 : 81;      // (la bande du texte est plus étroite : ZONE_SURE)
     const kin = g === mots[0].groupe ? B.clamp(tp / .15) : B.clamp((tp - (du[0].t - .06)) / .14);
     let dernier = -1;
     du.forEach((m, j) => { if (m.t <= tp + .02) dernier = j; });
@@ -475,9 +576,9 @@
       const c = actif ? col.actif : B.mix(col.gris, col.texte, k);
       // sur le panneau doré (clair), le mot qui s'allume reste blanc lumineux mais cerné d'encre : blanc sur or ne se lit pas
       const cerne = actif && encre ? `-webkit-text-stroke:${CERNE_ACTIF}px ${col.texte};paint-order:stroke fill;` : '';
-      return `<span style="color:${c};${cerne}${actif ? `text-shadow:0 0 18px ${col.lueur}99,0 0 2px ${col.lueur}` : ''}">${m.texte}</span>`;
-    }).join(' ');
-    return `<div class="kara" style="top:${HP + 40}px;height:${Math.min(560, 1920 - HP - 230)}px"><div style="font-size:${fs}px;opacity:${f(kin)};transform:translateY(${f((1 - B.ease('sortie', kin)) * 10)}px)">${sp}</div></div>`;
+      return `<span style="color:${c};${cerne}${actif ? `text-shadow:0 0 18px ${col.lueur}99,0 0 2px ${col.lueur}` : ''}">${m.texte}</span>` + (j < du.length - 1 ? (m.lie ? '&nbsp;' : ' ') : '');
+    }).join('');            // (une espace insécable après « la », « à », « le »… : jamais en fin de ligne)
+    return `<div class="kara" style="top:${HP + 30}px;height:${Math.max(160, ZONE_SURE.bas - HP - 30)}px"><div style="font-size:${fs}px;opacity:${f(kin)};transform:translateY(${f((1 - B.ease('sortie', kin)) * 10)}px)">${sp}</div></div>`;
   }
   // une bulle, des ondes, une goutte… accrochées à la tête d'un personnage (à l'écran)
   function pres(ecrans, g, def = [540, HP * .45]) {
@@ -496,6 +597,41 @@
   };
   // chaque graphisme affiché est marqué (data-g) : le contrôle qualité sait où il est (chevauchements, visages cachés)
   const marquer = (h, h0, type) => h.length > h0 ? h.slice(0, h0) + `<div class="gr" data-g="${type}">` + h.slice(h0) + '</div>' : h;
+
+  // UNE IMAGE DANS L'IMAGE (03/12) : une SCÈNE FIGÉE — un lieu, des personnages, des objets, une caméra, comme un plan —
+  // dessinée par le même moteur, pour MONTRER ce qu'une phrase décrirait : la photo reçue sur le téléphone (la grande
+  // table, les enfants qui rient), le souvenir ou le rêve dans la bulle de pensée. Elle se dessine une fois (c'est une
+  // image : les lèvres ne bougent pas), puis se recopie à chaque image du film. On en montre la part du milieu de l'arche,
+  // aux proportions demandées [l, h] ; [x, y] : son coin, dans un SVG.
+  const vignettes = new Map();
+  const TEL_BORD = 16, TEL_MARGE = 12;     // px : le boîtier du téléphone, la marge de l'écran autour d'une photo (film.css : .tel, .avec-photo)
+  const TEL_PLEIN = .75;           // un téléphone de cette part de la hauteur de l'arche EST le plan (on regarde son écran) : il cache le visage exprès
+  const cleDe = (o) => 'v' + [...JSON.stringify(o)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+  // le groupe (ses épaules : 1,7 demi-tête au-delà des têtes du bord) remplit 90 % de la largeur de l'image, les têtes au tiers haut
+  const VIGNETTE_GROUPE = .9, VIGNETTE_TETES = .38, VIGNETTE_EPAULES = 1.7, VIGNETTE_Y_TETES = .45;
+  const borne = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
+  function vignette(sc, [l, h], [x, y] = [0, 0]) {
+    const cle = cleDe(sc);
+    if (!vignettes.has(cle)) {
+      // une photo n'a pas de texte sous elle : les visages se composent au milieu de la fenêtre (pas en haut, comme dans l'arche)
+      const camera = (sc.camera || []).map(k => (k.cadre && k.y_ecran === undefined ? Object.assign({ y_ecran: REF_FEN.haut + (REF_FEN.bas - REF_FEN.haut) * VIGNETTE_Y_TETES }, k) : k));
+      const p = Object.assign({ duree: 1, debut: 0 }, sc, { mots: undefined, graphiques: undefined, camera, acteurs: (sc.acteurs || []).map(a => Object.assign({ levres: false }, a)) });
+      const slot = el('g', {}, svg);
+      try {
+        const r = rendrePlan(cle, sc.t ?? 0, slot, p), g = r.grade, es = Object.values(r.ecrans);
+        // où sont les visages (dans la fenêtre) : l'image se cadre sur eux, comme on prend une photo
+        const sujets = es.length ? { x0: Math.min(...es.map(e => e.x)), x1: Math.max(...es.map(e => e.x)), y: es.reduce((s, e) => s + e.y, 0) / es.length, r: es.reduce((s, e) => s + e.r, 0) / es.length * ECH_FEN() } : null;
+        vignettes.set(cle, { svg: slot.innerHTML, sujets, filtre: `brightness(${f(g.luminosite ?? 1)}) contrast(${g.contraste ?? ETAL.contraste}) saturate(${g.saturation ?? ETAL.saturation}) sepia(${g.sepia ?? ETAL.sepia})` });
+      } finally { slot.remove(); delete cache[cle]; }
+    }
+    const v = vignettes.get(cle), F = FEN || { x0: 0, x1: 1080, haut: 0, bas: 1920 }, s = v.sujets;
+    let e = Math.min((F.x1 - F.x0) / l, (F.bas - F.haut) / h);
+    if (s) e = Math.min(e, (s.x1 - s.x0 + 2 * VIGNETTE_EPAULES * s.r) / VIGNETTE_GROUPE / l);
+    const w = l * e, hh = h * e;
+    const cx = s ? borne((s.x0 + s.x1) / 2, F.x0 + w / 2, F.x1 - w / 2) : (F.x0 + F.x1) / 2;
+    const cy = s ? borne(s.y + (.5 - VIGNETTE_TETES) * hh, F.haut + hh / 2, F.bas - hh / 2) : (F.haut + F.bas) / 2;
+    return `<svg class="image-scene" x="${f(x)}" y="${f(y)}" width="${f(l)}" height="${f(h)}" viewBox="${f(cx - w / 2)} ${f(cy - hh / 2)} ${f(w)} ${f(hh)}" preserveAspectRatio="xMidYMid slice" style="filter:${v.filtre}">${v.svg}</svg>`;
+  }
   function illustration(p, tp, cam, ecrans) {
     let h = '';
     for (const g of (p.graphiques || [])) {
@@ -506,12 +642,12 @@
       const k = B.clamp((tp - d0) / .3), ks = B.clamp((d1 + .3 - tp) / .3), a = Math.min(k, ks);
       const e = B.ease('rebond', k);
       if (g.type === 'badge' || g.type === 'ruban') {   // étiquette « lampe » : pastille nuit + filet d'or (« UNE HISTOIRE DE JÉSUS · LUC 15 »)
-        const [x, y] = g.position || [540, FEN ? FEN.haut + BADGE_Y : 120];
+        const [x, y] = g.position || (FEN ? versEcran([540, REF_FEN.haut + BADGE_Y]) : [540, 120]);      // (la place pensée dans REF_FEN, réduite)
         const clair = g.fond === 'clair';
         const fond = clair ? 'rgba(255,248,232,.92)' : (g.fond || 'rgba(14,19,38,.82)'), coul = clair ? '#2b1d10' : (g.couleur || '#ffd98a');
         const kk = B.ease('sortie', k);
         // dans l'arche, l'étiquette tient entre les deux bords à sa hauteur : un texte long s'écrit plus petit
-        let taille = g.taille ?? 28;
+        let taille = (g.taille ?? 28) * ECH_GRAPHISME();
         if (FEN) { const ar = (FEN.x1 - FEN.x0) / 2, dy0 = Math.max(0, FEN.haut + ar - y + taille), place = 2 * Math.sqrt(Math.max(0, ar * ar - dy0 * dy0)) - MARGE_BADGE, large = (g.texte || '').length * (taille * LARGE_LETTRE + 4) + 64 + (g._svg ? taille * 2 : 0); if (large > place) taille = Math.max(18, taille * (place - 64) / (large - 64)); }
         h += `<div class="ruban" style="left:${f(x)}px;top:${f(y)}px;background:${fond};color:${coul};font-size:${f(taille)}px;opacity:${f(a)};transform:translate(-50%,-50%) rotate(${g.rotation ?? 0}deg) scale(${f(.92 + .08 * kk)});clip-path:inset(0 ${f((1 - kk) * 50)}% 0 ${f((1 - kk) * 50)}% round 40px)">${g._svg ? `<svg width="${(g.taille ?? 30) * 1.3}" height="${(g.taille ?? 30) * 1.3}" viewBox="0 0 24 24" fill="none" stroke="${coul}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${g._svg}</svg>` : ''}<span>${g.texte}</span></div>`;
       } else if (g.type === 'bulle' || g.type === 'pensee') {
@@ -525,12 +661,14 @@
           const lg = g.type === 'pensee' ? [1.12, .86, .95, .62] : [1.0, .66, .86, .56];       // l'étendue de la bulle (rayons) et de son coin vers le haut
           const dedans = (x, y, r) => x - r * lg[0] > FEN.x0 + 14 && x + r * lg[0] < FEN.x1 - 14 && y + r * .8 < HP - 10 && (y - r * lg[1] > acy || Math.hypot(Math.abs(x - acx) + r * lg[2], Math.min(0, y - r * lg[3] - acy)) < ar - 16);
           const libre = (x, y, r) => Math.hypot(Math.max(Math.abs(x - pe.x) - r * 1.12, 0), Math.max(Math.abs(y - pe.y) - r * .92, 0)) >= pe.r * ECART_BULLE;
+          // (la queue de la bulle descend vers la tête : jusqu'à QUEUE_BULLE rayons sous son centre)
+          const sousBoutons = (x, y, r) => x + r * lg[0] > ZONE_SURE.boutons.x && y + r * QUEUE_BULLE > ZONE_SURE.boutons.y0 && y - r * lg[1] < ZONE_SURE.boutons.y1;
           let place = null;
           for (const k of [1, .86, .74, .64, .55, .47]) {
             const r = R0 * k;
             for (const cs of [cote, -cote]) for (const dy of [-1.3, -1, -.7, -.4, -.1, .2]) for (const dx of [1.0, 1.15, 1.35]) {
               const x = pe.x + cs * (pe.r * dx + r * .9), y = pe.y + dy * pe.r;
-              if (!place && dedans(x, y, r) && libre(x, y, r)) place = [x, y, r];
+              if (!place && dedans(x, y, r) && libre(x, y, r) && !sousBoutons(x, y, r)) place = [x, y, r];
             }
           }
           if (!place) continue;          // aucune place : mieux vaut pas de bulle qu'un visage caché
@@ -543,6 +681,8 @@
           const rr = PERSO.poser(D.personnages[g.acteur.id], g.acteur.pose || 'debout', { x: 0, y: R * .55, echelle: (R * 1.5) / 460, sens: g.acteur.sens ?? 1, t: tp, style: 'papier', action: { vue: g.acteur.vue ?? 20, visage: g.acteur.visage || 'neutre' } });
           inner = `<defs>${rr.defs}</defs><clipPath id="pc${Math.round(bx)}"><ellipse cx="0" cy="0" rx="${R * .98}" ry="${R * .78}"/></clipPath><g clip-path="url(#pc${Math.round(bx)})">${rr.svg}</g>`;
         }
+        // une vraie scène dans la bulle (le souvenir d'une table pleine, le rêve) : un lieu, des personnages, une caméra
+        if (g.scene) inner = `<clipPath id="pc${Math.round(bx)}"><ellipse cx="0" cy="0" rx="${f(R * .98)}" ry="${f(R * .78)}"/></clipPath><g clip-path="url(#pc${Math.round(bx)})">${vignette(g.scene, [R * 1.96, R * 1.56], [-R * .98, -R * .78])}</g>`;
         const fond = g.fond || '#ece5d8', vers = bx > pe.x ? 1 : -1;      // la queue va vers la tête, de quelque côté que soit la bulle
         const forme = g.type === 'pensee'
           ? '<g class="corps-bulle">' + [[0, 0, R, R * .8], [-R * .55, -R * .35, R * .55, R * .5], [R * .5, -R * .4, R * .55, R * .5], [R * .1, R * .35, R * .7, R * .5]].map(([cx, cy, rx, ry]) => `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fond}"/>`).join('') + '</g>' +
@@ -580,11 +720,17 @@
         h += ENSEIGNER.carte(g, tp, FEN);
       } else if (g.type === 'frise') {
         h += ENSEIGNER.frise(g, tp, FEN);
-      } else if (g.type === 'telephone') {   // un téléphone tenu vers nous, le message qui s'écrit
+      } else if (g.type === 'telephone') {   // un téléphone tenu vers nous : le message qui s'écrit, la photo qui arrive
         const [x, y] = g.position || [760, HP * .5], T = g.taille ?? 520;
         const n = (g.texte || '').length, kk = B.clamp((tp - d0 - .3) / Math.max(.6, n * .035));
         const txt = (g.texte || '').slice(0, Math.round(n * kk));
-        h += `<div class="tel" style="left:${f(x)}px;top:${f(y)}px;width:${f(T * .52)}px;height:${f(T)}px;opacity:${f(a)};transform:translate(-50%,-50%) rotate(${g.rotation ?? 4}deg) translateY(${f((1 - B.ease('sortie', k)) * 60)}px)"><div class="ecran"><div class="msg" style="font-size:${f(T * .062)}px">${txt}</div></div></div>`;
+        // la photo : la largeur de l'écran (le boîtier et sa marge ôtés), en portrait comme sur un téléphone
+        const kp = B.ease('sortie', B.clamp((tp - d0 - .25) / .45)), lp = T * .52 - 2 * (TEL_BORD + TEL_MARGE);
+        const photo = g.photo ? `<div class="photo" style="opacity:${f(kp)};transform:scale(${f(.92 + .08 * kp)})">${vignette(g.photo, [lp, lp * (g.photo.proportion ?? .75)])}</div>` : '';
+        const msg = g.photo && !g.texte ? '' : `<div class="msg" style="font-size:${f(T * (g.photo ? .042 : .062))}px">${txt}</div>`;
+        const de = g.de ? `<div class="de" style="font-size:${f(T * .036)}px">${g.de}</div>` : '';      // la conversation (« Famille »), en haut de l'écran
+        const plein = FEN && T >= TEL_PLEIN * (FEN.bas - FEN.haut);
+        h += `<div class="tel${plein ? ' plein' : ''}" style="left:${f(x)}px;top:${f(y)}px;width:${f(T * .52)}px;height:${f(T)}px;opacity:${f(a)};transform:translate(-50%,-50%) rotate(${g.rotation ?? 4}deg) translateY(${f((1 - B.ease('sortie', k)) * 60)}px)"><div class="ecran${g.photo ? ' avec-photo' : ''}${de ? ' avec-de' : ''}">${de}${photo}${msg}</div></div>`;
       }
       } finally { h = marquer(h, h0, g.type); }
     }
@@ -600,12 +746,14 @@
     }).join(' ');
     const e = B.ease('sortie', k);
     const lampe = `<svg width="54" height="40" viewBox="-27 -26 54 40"><path d="M-22,2 Q-22,-8 0,-8 Q16,-8 24,-4 L12,4 Q2,12 -12,9 Q-22,8 -22,2Z" fill="#e9b65c"/><path d="M22,-6 q4,-9 0,-16 q-5,8 0,16Z" fill="#ffd36b"/><circle cx="22" cy="-12" r="9" fill="#ffd36b" opacity=".25"/></svg>`;
-    return `<div class="citation" style="top:${g.y ?? HP - 210}px;opacity:${f(Math.min(k * 1.5, ks))};transform:translateX(-50%) translateY(${f((1 - e) * 40)}px)">${lampe}<div class="en">${g.entete ?? 'LA BIBLE DIT'}</div><div class="q">«&nbsp;${sp}&nbsp;»</div><div class="rf">${g.ref || ''}</div></div>`;
+    return `<div class="citation" style="top:${g.y ?? HP - 210}px;opacity:${f(Math.min(k * 1.5, ks))};transform:translateX(-50%) translateY(${f((1 - e) * 40)}px) scale(${f(ECH_GRAPHISME())});transform-origin:50% 0">${lampe}<div class="en">${g.entete ?? 'LA BIBLE DIT'}</div><div class="q">«&nbsp;${sp}&nbsp;»</div><div class="rf">${g.ref || ''}</div></div>`;
   }
   // un bloc de texte tient dans l'arche À SA HAUTEUR : plus il est haut, plus ses marges sont larges
+  // les marges d'un bloc dans l'arche, calculées dans la fenêtre de référence : le bloc y est composé comme il a été pensé,
+  // puis réduit à la taille de la vraie fenêtre (ECH_GRAPHISME, autour de son haut) — jamais rétréci deux fois
   function marges(y) {
     if (!FEN) return '';
-    const ar = (FEN.x1 - FEN.x0) / 2, dy = Math.max(0, FEN.haut + ar - y), m = Math.round(FEN.x0 + ar - Math.sqrt(Math.max(0, ar * ar - dy * dy)) + MARGE_TEXTE);
+    const R = REF_FEN, yr = depuisEcran([540, y])[1], ar = (R.x1 - R.x0) / 2, dy = Math.max(0, R.haut + ar - yr), m = Math.round(R.x0 + ar - Math.sqrt(Math.max(0, ar * ar - dy * dy)) + MARGE_TEXTE);
     return `;left:${m}px;right:${m}px`;
   }
   function textes(p, tp, cam) {
@@ -651,7 +799,7 @@
         // texte cinétique : chaque mot entre quand la voix le dit (ou en cascade), les mots *entre étoiles* en or
         const ws = motsCascade(g, p, tp, d0);
         const sp = ws.map(({ m, t, or }) => { const kk = B.clamp((tp - t) / .22), e = B.ease('rebond', kk); return `<span class="${or ? 'or' : ''}" style="opacity:${f(B.clamp(kk * 2))};transform:translateY(${f((1 - e) * 28)}px) scale(${f(.6 + .4 * e)});filter:blur(${f((1 - kk) * 6)}px)">${m.replace(/\*/g, '')}</span>`; }).join(' ');
-        h += `<div class="kin${g.style === 'serif' ? ' serif' : ''}" style="opacity:${f(ks)};top:${g.y ?? 560}px;font-size:${g.taille ?? 92}px${marges(g.y ?? 560)}">${sp}</div>`;
+        h += `<div class="kin${g.style === 'serif' ? ' serif' : ''}" style="opacity:${f(ks)};top:${g.y ?? 560}px;font-size:${g.taille ?? 92}px${marges(g.y ?? 560)};transform:scale(${f(ECH_GRAPHISME())});transform-origin:50% 0">${sp}</div>`;
       } else if (g.type === 'icone') {
         const [x, y] = g.monde ? ecran(cam, g.position || [540, 700]) : (g.position || [540, 700]);
         const e = B.ease('rebond', B.clamp((tp - d0 - .5) / .35));
@@ -680,7 +828,7 @@
         if (g.texte && g.type !== 'fleche') {
           const kw = B.clamp((tp - d0 - .25) / (g.duree_ecriture ?? Math.max(.4, g.texte.length * .035)));
           const tpos = g.type === 'cercle' && !g.position && cible ? [cible[0], cible[1] + (g.r ?? 110) * .8 + 30] : pos;
-          h += `<div class="note" style="left:${f(tpos[0])}px;top:${f(tpos[1])}px;font-size:${g.taille ?? 66}px;color:${g.couleur_texte || '#fffaf0'};opacity:${f(ks)};transform:translate(-50%,-50%) rotate(${g.rotation ?? -4}deg);clip-path:inset(-20% ${f((1 - kw) * 100)}% -20% -5%)">${g.texte}</div>`;
+          h += `<div class="note" style="left:${f(tpos[0])}px;top:${f(tpos[1])}px;font-size:${f((g.taille ?? 66) * ECH_GRAPHISME())}px;color:${g.couleur_texte || '#fffaf0'};opacity:${f(ks)};transform:translate(-50%,-50%) rotate(${g.rotation ?? -4}deg);clip-path:inset(-20% ${f((1 - kw) * 100)}% -20% -5%)">${g.texte}</div>`;
         }
       } else if (g.type === 'liste') {
         let it = '';
@@ -688,10 +836,10 @@
           const ti = x.t ?? (d0 + .3 + i * .5), kk = B.clamp((tp - ti) / .35), e = B.ease('sortie', kk);
           it += `<div class="it" style="opacity:${f(kk)};transform:translateX(${f((1 - e) * -60)}px)">${icone(x._svg || g._svg, 62, x.couleur || g.couleur || '#ffd34d', B.clamp((tp - ti) / .5), 2.4)}<span>${x.texte}</span></div>`;
         });
-        h += `<div class="liste" style="opacity:${f(ks)};top:${g.y ?? 420}px${marges(g.y ?? 420)}">${g.titre ? `<div class="t" style="opacity:${f(k)}">${g.titre}</div>` : ''}${it}</div>`;
+        h += `<div class="liste" style="opacity:${f(ks)};top:${g.y ?? 420}px${marges(g.y ?? 420)};transform:scale(${f(ECH_GRAPHISME())});transform-origin:50% 0">${g.titre ? `<div class="t" style="opacity:${f(k)}">${g.titre}</div>` : ''}${it}</div>`;
       } else if (g.type === 'compare') {
         const cote = (c, ti) => { const kk = B.clamp((tp - ti) / .4), e = B.ease('sortie', kk); return `<div class="c" style="opacity:${f(kk)};transform:translateY(${f((1 - e) * 40)}px)">${c._svg ? icone(c._svg, 120, c.couleur || '#ffd34d', B.clamp((tp - ti) / .6), 1.8) : ''}<div class="h">${c.titre || ''}</div><div class="x">${c.texte || ''}</div></div>`; };
-        h += `<div class="cmp" style="opacity:${f(ks)};top:${g.y ?? 420}px${marges(g.y ?? 420)}">${cote(g.gauche || {}, d0)}${cote(g.droite || {}, g.t_droite ?? d0 + .8)}</div>`;
+        h += `<div class="cmp" style="opacity:${f(ks)};top:${g.y ?? 420}px${marges(g.y ?? 420)};transform:scale(${f(ECH_GRAPHISME())});transform-origin:50% 0">${cote(g.gauche || {}, d0)}${cote(g.droite || {}, g.t_droite ?? d0 + .8)}</div>`;
       } else if (g.type === 'chiffre') {
         const kk = B.ease('sortie', B.clamp((tp - d0) / (g.duree_compte ?? 1.2)));
         const v = Math.round((g.de ?? 0) + ((g.valeur ?? 0) - (g.de ?? 0)) * kk);
@@ -783,8 +931,8 @@
   const GROS_PLAN = 185;                // px : demi-hauteur de la tête à l'écran à partir de laquelle c'est un gros plan
   function coupeEvitable(b, r) {
     const w = b.x1 - b.x0, g = Math.max(0, FEN.x0 - b.x0), d = Math.max(0, b.x1 - FEN.x1);
-    if (w > FEN.x1 - FEN.x0 && r >= GROS_PLAN) return false;             // un gros plan : les deux épaules sortent, c'est voulu
-    if (g > 0 && d > 0) return r < GROS_PLAN;                            // des bras ouverts coupés des deux côtés : reculer
+    if (w > FEN.x1 - FEN.x0 && r >= GROS_PLAN * ECH_FEN()) return false;             // un gros plan : les deux épaules sortent, c'est voulu
+    if (g > 0 && d > 0) return r < GROS_PLAN * ECH_FEN();                            // des bras ouverts coupés des deux côtés : reculer
     return (g + d) / w > CORPS_COUPE_MAX;
   }
   // contrôle du cadrage : où sont les têtes à l'écran, et sont-elles cachées par les sous-titres ou hors champ ?
@@ -792,13 +940,21 @@
     const out = [];
     const i = D.plans.findIndex(p => t >= p.debut && t < p.debut + p.duree);
     if (i < 0 || !cache[i]) return out;
-    const p = D.plans[i], cam = camera(p, t - p.debut);
+    const p = D.plans[i], cam = camera(p, t - p.debut), detail = enDetail(p, t - p.debut);
     for (const it of cache[i].items) if (it.acteur && it.tete) {
       const [x, y] = ecran(cam, it.tete, it.d);
       const z = Math.pow(cam.zoom, it.d);
-      const r = it.r_tete * z;                                   // demi-hauteur de la tête à l'écran
+      const r = it.r_tete * z * ECH_FEN();                       // demi-hauteur de la tête à l'écran (la fenêtre réduite comprise)
       const st = p.mots && p.sous_titres !== false && (t - p.debut) < p.voix_fin + .5;
       const pb = [];
+      if (PAPIER && detail && !it.spec.hors_champ_ok) {
+        // un plan de détail montre la chose, et des mains, un buste s'il le faut : la tête est entière dans l'arche, ou pas du tout
+        const bord = hautArche(x);
+        const dehors = x + r <= FEN.x0 || x - r >= FEN.x1 || y + r <= bord || y - r >= HP;
+        if (!dehors && (x - r < FEN.x0 || x + r > FEN.x1 || (bord - (y - r)) / (2 * r) > COUPE_TETE_MAX || y + r > HP)) pb.push('tête coupée par un plan de détail (entière ou hors du cadre)');
+        out.push({ id: it.spec.id, x: Math.round(x), y: Math.round(y), r: Math.round(r), hors_champ: dehors || undefined, de_dos: it.vu < DE_DOS, problemes: pb });
+        continue;
+      }
       if (PAPIER) {
         if (!it.spec.hors_champ_ok) {
           const bord = hautArche(x), corps = contourCorps(it);
@@ -813,7 +969,7 @@
         continue;
       }
       if (x < 40 || x > 1040 || y < 60 || y > 1860) pb.push('tête hors champ');
-      else if (x > 880 && y > 1100) pb.push("tête sous l'interface TikTok");
+      else if (x > ZONE_SURE.boutons.x && y > ZONE_SURE.boutons.y0 && y < ZONE_SURE.boutons.y1) pb.push("tête sous les boutons de TikTok et d'Instagram");
       if (st && y + r > 1235 && y - r < 1420 && x > 80 && x < 1000) pb.push('visage sous les sous-titres');
       out.push({ id: it.spec.id, x: Math.round(x), y: Math.round(y), problemes: pb });
     }
@@ -836,13 +992,20 @@
       for (const el of w.querySelectorAll(':scope > *')) {
         let r;
         if (el instanceof SVGSVGElement && TRAITS_SEULS.includes(w.dataset.g)) continue;    // une flèche en diagonale : sa boîte ne dit rien
-        if (el instanceof SVGSVGElement) { const bb = el.getBBox(); r = [bb.x, bb.y, bb.x + bb.width, bb.y + bb.height]; }
+        if (el instanceof SVGSVGElement) {
+          // une image dans l'image est découpée par sa bulle ; getBBox ne voit pas la découpe : sa scène ne se mesure pas
+          const vs = [...el.querySelectorAll('svg.image-scene')];
+          vs.forEach(v => { v.style.display = 'none'; });
+          const bb = el.getBBox();
+          vs.forEach(v => { v.style.display = ''; });
+          r = [bb.x, bb.y, bb.x + bb.width, bb.y + bb.height];
+        }
         else { const c = el.getBoundingClientRect(); r = [c.left - sc.left, c.top - sc.top, c.right - sc.left, c.bottom - sc.top]; }
         if (r[2] - r[0] < 2 || r[3] - r[1] < 2) continue;
         b = b ? [Math.min(b[0], r[0]), Math.min(b[1], r[1]), Math.max(b[2], r[2]), Math.max(b[3], r[3])] : r;
       }
       const cb = w.querySelector('.corps-bulle'), q = cb && cb.getBoundingClientRect();      // le corps d'une bulle (sans sa queue, qui va vers la tête)
-      if (b) out.push({ type: w.dataset.g, x0: b[0], y0: b[1], x1: b[2], y1: b[3], corps: q ? { x0: q.left - sc.left, y0: q.top - sc.top, x1: q.right - sc.left, y1: q.bottom - sc.top } : null });
+      if (b) out.push({ type: w.dataset.g, x0: b[0], y0: b[1], x1: b[2], y1: b[3], corps: q ? { x0: q.left - sc.left, y0: q.top - sc.top, x1: q.right - sc.left, y1: q.bottom - sc.top } : null, plein: !!w.querySelector('.plein') });
     }
     return out;
   }
@@ -891,5 +1054,5 @@
   // une retouche locale (déplacer, tourner) : le plan se redessine, sans recharger le film
   function rafraichir(i) { delete cache[i]; }
 
-  G.FILM = { charger, rendre, cadrage, articulations, graphismes, horsArche, texteDeborde, versMonde, elements, rafraichir, plan: planA, film: () => D };
+  G.FILM = { charger, rendre, cadrage, articulations, graphismes, horsArche, texteDeborde, versMonde, elements, rafraichir, plan: planA, film: () => D, ZONE_SURE };
 })(typeof window !== 'undefined' ? window : globalThis);

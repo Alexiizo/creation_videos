@@ -13,3 +13,8 @@ videos/*/*_voix*.txt
 .DS_Store
 bancs/
 videos/*/livrables.txt
+videos/.corbeille/
+videos/.atelier/
+exemple/apercu/
+exemple/rendu/
+exemple/.studio/

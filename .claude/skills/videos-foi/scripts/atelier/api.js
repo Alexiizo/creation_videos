@@ -13,4 +13,6 @@ async function demande(chemin, options) {
 }
 export const lire = (chemin) => demande(chemin);
 export const envoyer = (chemin, corps = {}) => demande(chemin, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atelier': JETON }, body: JSON.stringify(corps) });
+// un fichier tel quel (une voix enregistrée ailleurs, un morceau de musique), pas du JSON ; son nom suit à part
+export const envoyerFichier = (chemin, fichier) => demande(chemin, { method: 'POST', headers: { 'Content-Type': fichier.type || 'application/octet-stream', 'X-Atelier': JETON, 'X-Nom-Fichier': encodeURIComponent(fichier.name || '') }, body: fichier });
 export const media = (nom, rel, version = '') => `/api/video/${encodeURIComponent(nom)}/media/${rel}${version ? '?v=' + version : ''}`;

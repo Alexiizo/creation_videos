@@ -1,6 +1,6 @@
 # Charte de la chaîne — faire connaître Dieu
 
-Le nom du compte n'est pas encore choisi : quand Alexis le donne, l'écrire dans `"serie"` ci-dessous.
+Le compte s'appelle **La Lampe** (TikTok et Instagram, créés le 30/11/2026) : le même nom partout (`"serie"` ci-dessous).
 
 ## La mission (en une phrase)
 Faire connaître Dieu au plus grand nombre — qui il est, ce qu'il a fait en Jésus, ce qu'il fait encore aujourd'hui —
@@ -17,6 +17,9 @@ pas aux abonnés. Détails, garde-fous et ce qu'on ne fait jamais : `references/
   personnages aux traits simples (yeux-points), ombres découpées douces, pas de contours noirs, caméra qui bouge
   toujours, grain léger. Notre identité : on s'inspire de la précision et de la narration des meilleures vidéos
   d'enseignement, on ne copie jamais leur style.
+- **Une seule identité, « la lampe »** (Alexis, 30/11) : la même dans les vidéos, sur les comptes TikTok et Instagram,
+  et dans l'atelier — la marque (la lampe allumée dans l'arche), les couleurs, les écritures, la photo de profil, la bio,
+  les couvertures en 3:4 : `references/identite.md` ; source unique `assets/identite/identite.css`.
 - **Tout est inventé pour chaque script** : les personnages sont décrits et les lieux composés (générateurs en
   perspective : maisons, arbres, animaux, foules…) pour l'histoire du jour — aucune banque. Ce qui ne change pas : le style, la lumière, la typographie, la façon de représenter Jésus.
 - **La lumière est la signature** : la nuit seulement si l'histoire l'exige, avec une source qui raconte l'espoir ;
@@ -30,9 +33,9 @@ pas aux abonnés. Détails, garde-fous et ce qu'on ne fait jamais : `references/
   verset), Caveat (annotations manuscrites) ; sous-titres par morceaux de phrase, **le mot dit s'allume en or** (« Ta parole
   est une lampe à mes pieds », Psaume 119:105), les mots clés en corail ; les versets en carte plein écran, entre « »,
   référence en or.
-- **Son** (Alexis, 23/11) : la voix devant ; une musique douce composée pour chaque vidéo (piano feutré + nappe)
-  ou choisie par Alexis ; seulement des sons de transition discrets (souffle, pop, carillon de fin). **Aucune
-  ambiance, aucun bruitage de décor.**
+- **Son** (Alexis, 29/11) : la voix devant, et **rien de fabriqué** — ni musique composée, ni souffle, pop ou
+  carillon, ni ambiance, ni bruitage. La musique est un VRAI morceau : ajoutée dans TikTok en publiant (le plus simple),
+  ou un morceau qu'Alexis choisit et importe dans l'atelier, mixé sous la voix.
 - **Voix** : ElevenLabs, « Guillaume – Narrator », **bien vivante** (Alexis, 23/11) : stabilité 35–45 %, similarité
   75 %, exagération du style 25–35 %, vitesse 1,0 ; on laisse respirer les paroles de Jésus. Le modèle « Eleven v3 »,
   s'il est disponible sur le compte, accepte des indications de ton entre crochets ([doucement], [ému]) : à tester
@@ -60,10 +63,18 @@ pas aux abonnés. Détails, garde-fous et ce qu'on ne fait jamais : `references/
 | 25/11/2026 | Retour d'Alexis : varier les sujets | — | Pas toujours une histoire de la Bible racontée : alterner trois dosages — **récit**, **vie** (une personne d'aujourd'hui suivie de près, la Bible comme réponse, 15–25 %), **question** (une vraie question posée franchement) — jamais trois du même de suite (`formats.md` § 3) |
 | 25/11/2026 | Nuit de travail : l'outil au complet | — | Des contrôles verts ne suffisent jamais : on REGARDE toutes les images, en grand, avant de dire « fait » (un contrôle annoncé ne marchait pas, une référence figée sans être vue cachait une main sur un dos). Chaque contrôle a son témoin. Visages, cheveux, épaules, écharpe, robe assise refaits ; la nuit reste lisible ; décors d'aujourd'hui (39 objets) ; jamais deux fois la même image ; un visage n'est jamais touché par un texte ni par une bulle (elle cherche sa place, quitte à rapetisser) ; on ne prête à Jésus aucun GESTE que le texte ne dit pas (« il parle de », pas « il montre ») |
 | 26/11/2026 | Retour d'Alexis : « LE truc sans erreur » + l'atelier | — | On ne LISTE pas les défauts, on les fait disparaître pour toutes les vidéos : une règle automatique par défaut vu (œil qui se ferme sous la main, robe tendue d'un appui à l'autre, cheveux contre le crâne, lointain posé sur l'horizon, lumière qui part de sa source, barque coupée par l'eau, flèche hors du texte, grand mot jamais sur une tête…), un contrôle quand il peut se mesurer, puis TOUTES les images regardées. Et un outil à la souris, l'atelier : Alexis écrit, place, choisit les gestes sur dessin, lance la voix et le rendu ; ce qu'écrit Claude y arrive tout seul, rien ne s'écrase, rien ne se redessine sous les doigts |
+| 26/11/2026 | L'atelier pensé pour le vrai travail | — | En regardant la vidéo « comme TikTok la montre », on a vu que le texte dit passait sous les boutons j'aime / commentaires dans plus de la moitié des plans de TOUTES les vidéos : il tient maintenant dans une colonne centrée (contrôlé), ses lignes sont équilibrées et ne finissent jamais sur « la », « à », « ne ». Règle : toujours regarder l'image avec ce que l'application pose dessus |
+| 27/11/2026 | Claude DANS l'atelier | — | Alexis corrige en parlant à Claude depuis la vidéo, en MONTRANT l'endroit sur l'image ; une vidéo entière s'écrit sous ses yeux. Un Claude lancé par l'outil est toujours CONFINÉ (mode « dontAsk » : seulement cette vidéo, seulement les commandes sûres, jamais la voix payante, le rendu, git ni la clé) — vérifié avec des témoins, car sans ce mode le réglage « tout autoriser » laissait tout passer. Tout ce qu'il fait se voit et se défait |
+| 28/11/2026 | Le travail de Claude ne se perd jamais | — | Une vidéo qu'il écrit (25 min) ne doit pas mourir d'une limite de forfait, d'un atelier fermé ou d'un ordinateur éteint : il tourne détaché, tout ce qu'il fait est écrit au fur et à mesure, la demande se met en pause et reprend EXACTEMENT où elle en était (même conversation), toute seule à l'heure du renouvellement |
+| 29/11/2026 | Retour d'Alexis : le son fabriqué | — | La musique composée et les bruitages synthétisés sonnaient mal : plus AUCUN son fabriqué. La voix seule ; la musique est un vrai morceau, choisi à l'oreille par Alexis (dans TikTok, ou importé dans l'atelier : stéréo, fondus, bouclé, sous la voix). Mieux vaut pas de son qu'un mauvais son |
+| 29/11/2026 | Retour d'Alexis : « je me perds » + sous-titres décalés | — | Un outil dit où on en est et quoi faire ensuite, rien de plus : quatre étapes honnêtes (une étape faite est verte, un brouillon n'est jamais « prêt ») et un seul bouton pour la suite, qui enchaîne tout seul ce qui peut l'être ; les outils rares rangés à part. Les sous-titres suivent la VRAIE voix : la voix du site d'ElevenLabs ne marque pas les fins de plan (ses pauses entre phrases valent celles d'un point), on la découpe donc sur la durée que demande chaque texte, puis chaque mot se cale sur les vraies pauses ; un plan douteux est nommé pour qu'on l'écoute |
+| 30/11/2026 | Retour d'Alexis : une DA à nous + l'analyse des chiffres | — | Une identité ne s'invente pas à côté des vidéos : on nomme ce qu'elles sont déjà (la nuit, l'arche, la lampe, le mot dit qui s'allume) et on le tient partout, à partir d'UNE source contrôlée — l'atelier, la marque, la photo de profil et les comptes en dérivent. Les chiffres se lisent comme la mission : des personnes qui ont entendu parler de Lui, puis les vies touchées, puis l'attention ; ils vivent à part de la vidéo (les noter ne doit jamais rendre un MP4 « à refaire ») ; Claude les relit avec le texte qu'il a écrit et en tire des règles générales, qu'Alexis garde d'un clic |
+| 30/11/2026 | Retour d'Alexis : des créations infinies, rien en stock | — | On ne choisit jamais une chose parce qu'elle existe déjà, ni on ne change l'histoire parce qu'elle n'existe pas : ce qu'aucun générateur ne fait se CONSTRUIT pour le script (en cm, avec des formes de base que le moteur met en perspective, éclaire et ombre comme le reste) ; un visage se règle trait par trait ; un objet tenu ou porté se construit ; le verset se cherche dans la Bible pour CETTE blessure ; le commentaire à épingler s'écrit pour CETTE vidéo ; un personnage, un lieu ou un ouvrage recopié d'une autre vidéo est signalé. La liberté ne passe jamais devant la précision : ce qui ne tient pas sous tous les angles (une coiffe collée sur la tête) n'est pas offert |
+| 30/11/2026 | 1re vidéo publiée (v01), écrans d'Alexis | — | On compose pour l'écran du TÉLÉPHONE, pas pour le fichier : sur un téléphone haut, TikTok et Instagram coupent les côtés d'une vidéo 9:16 et posent l'heure, les onglets, les boutons et la légende dessus. L'arche, le badge et le texte vivent dans ce qu'on voit vraiment (mesuré sur ses captures, contrôlé par un test) ; chaque plan garde sa composition, réduite d'un seul facteur ; toujours regarder une vidéo sur le téléphone avant de la croire finie |
 
 ```json
 {
-  "serie": "",
+  "serie": "La lampe",
   "format": "film",
   "duree_cible": [60, 100],
   "duree_cible_recit": [60, 100],

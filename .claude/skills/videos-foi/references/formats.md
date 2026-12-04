@@ -53,6 +53,13 @@ en **vie**, l'aujourd'hui EST le cœur de la vidéo (plusieurs plans, un personn
 font dire « c'est moi ») ; en **question**, le cœur est l'explication honnête (sans esquiver la difficulté).
 Toujours : fidèle (chaque verset vérifié mot pour mot), Jésus au centre de la réponse, une porte simple à la fin.
 
+**Dans l'atelier** : « Me proposer des idées » (`python vf.py idees [--theme …]`, `scripts/idees.py`) fait ce travail tout
+seul avec Claude Code en ligne de commande : il donne à Claude ce qui est fait (et ses chiffres), le carnet, les idées
+écartées, le calendrier des 70 prochains jours (Avent, Noël, Nouvel an, Épiphanie, Carême, Pâques, Pentecôte, bac,
+rentrée, Toussaint… calculés) et lui fait chercher sur le web ce qui préoccupe les gens (requêtes générales, jamais
+d'information personnelle) ; 6 idées (2 récit, 2 vie, 2 question) ; chaque passage et verset clé est VÉRIFIÉ dans la
+Segond, une idée au passage introuvable est écartée.
+
 Proposer 2–3 idées à Alexis, **de dosages différents** : la situation d'aujourd'hui, le dosage, le passage, la
 phrase qui fait basculer, la 1re phrase de la vidéo. Le dosage s'écrit dans `video.json` (`"dosage": "recit"|"vie"
 |"question"`) et dans la ligne de journal.

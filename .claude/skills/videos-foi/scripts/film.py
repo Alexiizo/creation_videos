@@ -4,8 +4,9 @@
     python3 scripts/film.py video.json --bible charte.md --apercu dossier [--moments 0.3,0.8] [--plans 1,4]
         → images de contrôle (une par plan et par moment) + planche.png  (TOUJOURS avant un rendu)
     python3 scripts/film.py video.json --bible charte.md --voix voix.mp3 --sortie rendu/
-        → rendu/video.mp4 (images Chromium + voix calée + ambiances + nappe, −14 LUFS)
-    sans --voix : durées estimées (brouillon muet avec ambiances)
+        → rendu/video.mp4 (images Chromium + voix calée, −14 LUFS ; dessous, un VRAI morceau s'il y en a un :
+          musique.mp3 dans le dossier de la vidéo, ou --musique fichier) — aucun son fabriqué
+    sans --voix : durées estimées (brouillon muet)
 
 Le JSON décrit des PLANS (une phrase = une image) ; tout ce qui a un "mot" est calé sur le mot dit.
 Format complet : references/moteur-film.md.
@@ -26,7 +27,6 @@ from noyau import voix_plans as VP  # noqa: E402
 from noyau import mots as TX            # noqa: E402
 from noyau import bible as BIB          # noqa: E402
 
-AMBIANCE_DEFAUT = "vent"
 
 
 def charger(chemin, bible):
@@ -96,6 +96,37 @@ FINS_INTERDITES = {"le", "la", "les", "l'", "un", "une", "de", "des", "du", "d'"
                    "son", "ma", "ta", "sa", "mes", "tes", "ses", "ce", "cette", "qu'", "que", "qui", "et", "en", "y", "je", "tu",
                    "il", "elle", "on", "nous", "vous", "ils", "se", "te", "me", "lui", "plus", "très", "si", "pas", "deux", "trois",
                    "quatre", "cent", "mille", "tout", "tous", "même"}
+
+
+# (les articles, prépositions et possessifs seulement : lier aussi « que », « qui », « plus »… ferait des morceaux trop longs
+# pour se couper — « plus que ce qui manque » ne tenait plus dans la colonne)
+LIES = {"le", "la", "les", "un", "une", "de", "des", "du", "à", "au", "aux", "en", "mon", "ton", "son", "ma", "ta", "sa", "mes", "tes",
+        "ses", "ce", "cette", "ces", "notre", "votre", "leur", "par", "pour", "sur", "sans", "dans", "avec", "chez",
+        "ne", "te", "me", "se"}
+
+
+def lie_au_suivant(mot):
+    """Un article, une préposition… ne finit jamais une ligne : à l'écran, il reste avec le mot qui le suit."""
+    m = mot.replace("*", "").lower()
+    return m.endswith("'") or m.strip(".,!?…:;«»“”\"") in LIES and m[-1:] not in ".,!?…:;»”"
+
+
+def borner_liaisons(mots):
+    """Un bloc de mots liés (« avec cette histoire, ») doit pouvoir tenir sur une ligne en gros caractères : au-delà de
+    LIE_MAX caractères, il se coupe après son premier mot."""
+    debut = 0
+    for i, m in enumerate(mots):
+        if m.get("lie") and i + 1 < len(mots) and mots[i + 1]["groupe"] == m["groupe"]:
+            continue
+        bloc = mots[debut:i + 1]
+        while len(" ".join(x["texte"] for x in bloc)) > LIE_MAX and any(x.get("lie") for x in bloc[:-1]):
+            premier = next(k for k, x in enumerate(bloc[:-1]) if x.get("lie"))
+            bloc[premier].pop("lie")
+            bloc = bloc[premier + 1:]
+        debut = i + 1
+
+
+LIE_MAX = 16                                     # caractères
 
 
 def _groupes(tokens, max_mots=6, max_car=30):
@@ -173,10 +204,11 @@ def resoudre(film, tms):
         p["voix_debut"], p["voix_fin"] = tm["voix_debut"], tm["voix_fin"]
         texte = p.get("texte", "")
         tokens = TX.mots_avec_accent(texte)
-        tps = TX.temps_mots(texte, tm["voix_debut"], tm["voix_fin"])
+        tps = TX.temps_mots(texte, tm["voix_debut"], tm["voix_fin"], [(tm["voix_debut"] + a, tm["voix_debut"] + b) for a, b in tm.get("pauses") or []])
         grp = _groupes(tokens, 8, 42) if lumiere else _groupes(tokens)
         p["mots"] = [{"texte": m.replace("*", ""), "accent": a or any(TX._norm(m) == TX._norm(r) for r in film.get("mots_rouges", [])),
-                      "t": round(t, 3), "groupe": grp[i]} for i, ((m, a), (_, t)) in enumerate(zip(tokens, tps))]
+                      "t": round(t, 3), "groupe": grp[i], **({"lie": True} if lie_au_suivant(m) else {})} for i, ((m, a), (_, t)) in enumerate(zip(tokens, tps))]
+        borner_liaisons(p["mots"])
 
         def t_de(d):
             if not isinstance(d, dict):
@@ -240,25 +272,6 @@ def resoudre(film, tms):
             for d in p["camera"]:
                 d.setdefault("t", 0)
     return manquants
-
-
-def plan_audio(film, tms):
-    plan = []
-    for p, tm in zip(film["plans"], tms):
-        amb = p.get("ambiance") or (film.get("lieux", {}).get(p.get("lieu"), {}) or {}).get("ambiance") or AMBIANCE_DEFAUT
-        e = dict(debut=tm["debut"], duree=tm["duree"], ambiance=amb, volume_ambiance=p.get("volume_ambiance", 1.0),
-                 tension=p.get("tension", .25), bruitages=[], silences=[])
-        for b in (p.get("bruitages") or [])[:2]:
-            e["bruitages"].append((tm["debut"] + float(b.get("t", 0)), b["nom"], b.get("volume", .8), {}))
-        for o in p.get("couches", []) or []:
-            if o.get("gen") == "eclair":
-                for t in o.get("instants", []):
-                    e["bruitages"].append((tm["debut"] + t, "tonnerre", .7, {}))
-        if tm.get("voix_src"):
-            e["voix_src"] = tm["voix_src"]
-            e["voix_pos"] = tm["debut"] + tm["voix_debut"]
-        plan.append(e)
-    return plan
 
 
 RHUBARB_VERSION = "1.13.0"
@@ -335,21 +348,6 @@ def visemes(film, voix, tms, dossier):
     return sorted(out)
 
 
-def sons_montage(film):
-    """Les sons du montage (format lumière) : un souffle doux à chaque changement de plan, un « pop » feutré quand une
-    étiquette, une bulle ou une carte apparaît, un carillon sur l'écran de fin. Rien d'autre (pas d'ambiances)."""
-    out = []
-    for i, p in enumerate(film["plans"]):
-        if i and p.get("son_transition", True):
-            out.append((p["debut"] - .2, "souffle", .9 if p.get("transition") in (None, "coupe") else .6))
-        for g in p.get("graphiques", []) or []:
-            if g.get("type") in ("badge", "ruban", "bulle", "pensee", "citation", "verset", "telephone") and g.get("son", True):
-                out.append((p["debut"] + float(g.get("t", 0) or 0), "pop", .8))
-            if g.get("type") == "fin":
-                out.append((p["debut"] + float(g.get("t", 0) or 0) + .5, "carillon", 1.0))
-    return out
-
-
 def _empreinte(*parts):
     """Empreinte d'un ensemble de valeurs et de fichiers (contenu des fichiers, pas leur date)."""
     import hashlib
@@ -362,50 +360,35 @@ def _empreinte(*parts):
     return h.hexdigest()
 
 
-INTENSITE_REGISTRE = {"aujourdhui": .3, "recit": .45, "explication": .5, "invitation": .38}
-INTENSITE_TOURNANT, INTENSITE_MONTEE = .88, .66
+MUSIQUE = "musique.mp3"                        # dans le dossier de la vidéo : le morceau qu'Alexis a choisi (l'atelier l'y range)
 
 
-def courbe_emotion(film):
-    """La courbe de la musique : installe (aujourd'hui) → raconte → MONTE vers le moment clé (le plan au panneau doré)
-    → culmine → s'apaise (explication) → se résout (invitation, fin). Un plan peut imposer la sienne ("musique": 0–1).
-    Renvoie ([(t0, t1, intensité)], instant du tournant ou None)."""
-    plans, lieux = film["plans"], film.get("lieux", {})
-    dore = [i for i, p in enumerate(plans) if p.get("panneau") or (lieux.get(p.get("lieu")) or {}).get("panneau")]
-    sec = []
-    for i, p in enumerate(plans):
-        v = INTENSITE_REGISTRE.get(p.get("registre"), .35)
-        if dore and i in dore:
-            v = INTENSITE_TOURNANT
-        elif dore and i == dore[0] - 1:
-            v = INTENSITE_MONTEE
-        sec.append((p["debut"], p["debut"] + p["duree"], float(p.get("musique", v))))
-    return sec, (plans[dore[0]]["debut"] if dore else None)
+def musique_de(dossier):
+    f = os.path.join(dossier, MUSIQUE)
+    return f if os.path.exists(f) else None
 
 
-def mixer_lumiere(film, tms, total, voix, musique_fichier, sortie):
-    """Le son : voix + musique composée (ou choisie) + sons du montage. Gardé tel quel tant que rien de ce qui le
-    compose n'a changé (les durées, la voix, la musique, le code du son) : retoucher une image ne refait pas le son."""
-    from noyau import musique as MU
-    st = film.get("style") or {}
-    cfg = st.get("musique") if isinstance(st.get("musique"), dict) else {}
-    sec, tournant = courbe_emotion(film)
+VIDEO, BROUILLON, MUETTE = "video.mp4", "video_brouillon.mp4", "video_muette.mp4"   # (la muette n'est qu'une étape du rendu)
+
+
+def videos_finies(rendu):
+    """Les MP4 qu'on peut regarder ou poster, du plus récent au plus ancien (jamais la muette, qu'un rendu raté laisse)."""
+    faits = [os.path.join(rendu, f) for f in (VIDEO, BROUILLON) if os.path.exists(os.path.join(rendu, f))]
+    return sorted(faits, key=os.path.getmtime, reverse=True)
+
+
+def mixer_son(film, tms, total, voix, musique, sortie):
+    """Le son : la voix, et un vrai morceau dessous s'il y en a un — rien de fabriqué. Gardé tel quel tant que rien de ce
+    qui le compose n'a changé (les durées, la voix, le morceau, le code du son) : retoucher une image ne refait pas le son."""
+    niveau = float((film.get("style") or {}).get("niveau_musique_db", AU.NIVEAU_MUSIQUE_DB))
     plan = [{"voix_src": tm.get("voix_src"), "voix_pos": tm["debut"] + tm["voix_debut"]} for tm in tms]
-    sons = sons_montage(film)
     wav = os.path.join(sortie, "mix.wav")
-    cle = _empreinte(round(total, 4), sec, st.get("musique", True), st.get("niveau_musique_db", -15), plan, sons, voix or "",
-                     musique_fichier or "", os.path.join(ICI, "noyau", "musique.py"), os.path.join(ICI, "noyau", "audio.py"))
+    cle = _empreinte(round(total, 4), niveau, plan, voix or "", musique or "", os.path.join(ICI, "noyau", "audio.py"))
     f_cle = wav + ".cle"
     if os.path.exists(wav) and os.path.exists(f_cle) and open(f_cle, encoding="utf-8").read() == cle:
         print("Son : inchangé (repris tel quel)")
         return wav
-    mus = None
-    if musique_fichier:
-        mus = AU.charger_audio(musique_fichier)
-    elif st.get("musique", True) is not False:
-        mus = MU.generer(total, sec, cfg.get("tonalite", "G"), cfg.get("tempo", 72), cfg.get("humeur", "espoir"), cfg.get("seed", 1),
-                         tournant=tournant)
-    AU.mixer_lumiere(plan, total, AU.charger_audio(voix) if voix else None, mus, sons, wav, float(st.get("niveau_musique_db", -15)))
+    AU.mixer(plan, total, AU.charger_audio(voix) if voix else None, AU.charger_audio(musique, stereo=True) if musique else None, wav, niveau)
     open(f_cle, "w", encoding="utf-8").write(cle)
     return wav
 
@@ -414,6 +397,15 @@ CIBLE_LUFS, CRETE_MAX, LRA = -14.0, -1.5, 11          # TikTok : −14 LUFS int�
 MARGE_CRETE = .5                                       # l'encodage AAC remonte un peu la crête : on vise 0,5 dB plus bas
 CIBLE_BROUILLON, CRETE_BROUILLON = -21.0, -2.0         # un brouillon sans voix reste plus bas
 ECART_VOIX_MIN = 14.0                                  # la voix au moins 14 dB au-dessus de la musique
+SILENCE_LUFS = -70.0                                   # en dessous, ffmpeg ne mesure plus rien : le son est muet
+
+
+def est_muet(lufs):
+    """Le niveau mesuré dit-il « muet » ? (ffmpeg écrit −inf, ou le plancher de −70 LUFS)"""
+    try:
+        return float(lufs) <= SILENCE_LUFS
+    except (TypeError, ValueError):
+        return False
 
 
 def loudnorm_2passes(wav, cible, crete):
@@ -421,6 +413,8 @@ def loudnorm_2passes(wav, cible, crete):
     r = subprocess.run(["ffmpeg", "-hide_banner", "-i", wav, "-af", f"loudnorm=I={cible}:TP={crete}:LRA={LRA}:print_format=json",
                         "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     m = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+    if est_muet(m["input_i"]):                         # un brouillon sans voix ni musique : rien à régler (et loudnorm refuse −inf)
+        return "anull"
     return (f"loudnorm=I={cible}:TP={crete}:LRA={LRA}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
             f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
 
@@ -429,13 +423,19 @@ def mesurer_son(fichier):
     """Le niveau intégré (LUFS) et la crête vraie (dBTP) d'un fichier, tels que les plateformes les mesurent."""
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", fichier, "-af", "ebur128=peak=true", "-f", "null", "-"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
-    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)[-1]), float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", r.stderr)[-1])
+    nombre = r"(-?inf|-?[\d.]+)"                        # (un son muet a une crête de −inf)
+    return float(re.findall(rf"I:\s+{nombre} LUFS", r.stderr)[-1]), float(re.findall(rf"Peak:\s+{nombre} dBFS", r.stderr)[-1])
 
 
 def rapport_son(final, wav, voix, sortie):
     """Le contrôle du son, à chaque rendu : niveau, crête, voix au-dessus de la musique (son.json + une ligne)."""
     cible, crete = (CIBLE_LUFS, CRETE_MAX) if voix else (CIBLE_BROUILLON, CRETE_BROUILLON)
     lufs, tp = mesurer_son(final)
+    if not voix and est_muet(lufs):                    # le brouillon muet est voulu : il sert à regarder les images
+        with open(os.path.join(sortie, "son.json"), "w", encoding="utf-8") as f:
+            json.dump({"lufs": None, "muet": True, "ok": True}, f, indent=1)
+        print("Son : aucun (brouillon sans voix ni musique)")
+        return True
     stats = lire_json(wav + ".json") if os.path.exists(wav + ".json") else {}
     ecart = stats.get("ecart_voix_musique_db")
     ok = abs(lufs - cible) <= 1 and tp <= crete and (ecart is None or ecart >= ECART_VOIX_MIN)
@@ -508,7 +508,7 @@ def principal():
         print("  !!", n)
     for m in manq:
         print("  !! mot introuvable :", m)
-    film.pop("_dossier", None)
+    musique = a.musique or musique_de(film.pop("_dossier"))
     vis = visemes(film, voix, tms, sortie)
     if vis:
         film["visemes"] = vis
@@ -535,14 +535,12 @@ def principal():
             print(ligne)
         print("Planche :", planche(fichiers, os.path.join(a.apercu, "planche.png"), titres))
         return
-    muette = os.path.join(sortie, "video_muette.mp4")
+    muette = os.path.join(sortie, MUETTE)
     node(resolu, muette, "--workers", a.workers)
-    if (film.get("style") or {}).get("format", "lumiere") in ("lumiere", "papier"):
-        wav = mixer_lumiere(film, tms, total, voix, a.musique, sortie)
-    else:
-        wav = AU.mixer(plan_audio(film, tms), total, AU.charger_audio(voix) if voix else None,
-                       AU.charger_audio(a.musique) if a.musique else None, os.path.join(sortie, "mix.wav"))
-    final = os.path.join(sortie, "video.mp4" if voix else "video_brouillon.mp4")
+    wav = mixer_son(film, tms, total, voix, musique, sortie)
+    if musique:
+        print(f"Musique : {os.path.basename(musique)}, sous la voix")
+    final = os.path.join(sortie, VIDEO if voix else BROUILLON)
     cible, crete = (CIBLE_LUFS, CRETE_MAX) if voix else (CIBLE_BROUILLON, CRETE_BROUILLON)
     niveau = loudnorm_2passes(wav, cible, crete - MARGE_CRETE)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", muette, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",

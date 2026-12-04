@@ -224,7 +224,9 @@
     const gens = [];
     for (let i = 0; i < n; i++) {
       const y = y0 + r() * (y1 - y0), x = x0 + r() * (x1 - x0);
-      const fem = r() < .5, age = r() < .12 ? 'enfant' : r() < .15 ? 'age' : 'adulte';
+      // QUI est là, fidèle au texte (03/12) : "sexe" ("homme" | "femme") et "enfants": false — les onze disciples sur la montagne
+      // (Matthieu 28:16) sont des hommes adultes, pas une foule mêlée (sans eux, le tirage est le même qu'avant : rien ne bouge)
+      const tf = r(), fem = p.sexe ? p.sexe === 'femme' : tf < .5, ta = r(), age = ta < .12 ? (p.enfants === false ? 'adulte' : 'enfant') : r() < .15 ? 'age' : 'adulte';
       const desc = ep === 'antique' ? {
         silhouette: fem ? 'femme' : 'homme', age, peau: peaux[Math.floor(r() * peaux.length)],
         cheveux: { style: fem ? 'long' : (r() < .5 ? 'court' : 'boucles'), couleur: age === 'age' ? '#c4bfb8' : ch[Math.floor(r() * ch.length)] },

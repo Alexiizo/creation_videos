@@ -23,6 +23,20 @@ rencontre, la carte de la parole de Jésus, le tournant, le pont, la fin.
 Ne jamais tirer de leçon des abonnés ou des vues seules. 200 vues qui produisent 3 demandes de prière valent plus
 que 20 000 vues sans un mot.
 
+## 2 bis. Les chiffres dans l'atelier (page Analyse)
+- **Où** : `videos/<nom>/publication.json` (à part de `video.json` : les noter ne rend jamais le MP4 « à refaire ») —
+  la date de publication, par plateforme (TikTok, Instagram : lien, date, vues, j'aime, commentaires, partages,
+  enregistrements, durée moyenne, part regardée jusqu'au bout, la seconde où l'on décroche), les **vies touchées**
+  (commentaires de foi, demandes de prière, messages), ce que disent les gens (commentaires collés), ce qu'Alexis en retient.
+- **Une capture d'écran** des statistiques : Claude la lit (il n'a le droit de lire QUE cette image), ne garde que ce qui
+  est un chiffre lisible, et Alexis vérifie (les chiffres lus sont surlignés).
+- **L'analyse** (`vf.py analyser`, bouton « Demander à Claude ») : Claude relit chaque vidéo publiée — son texte plan par
+  plan avec l'instant où chaque phrase commence (pour mettre une phrase en face de la seconde où l'on décroche), ses
+  chiffres, ce qu'en disent les gens — et répond : un résumé, ce qui marche, ce qui coince, des **leçons générales** (jamais
+  une remarque sur une seule vidéo), une phrase par vidéo, une idée pour la suivante. Les règles de ce document s'y
+  appliquent : les vies touchées d'abord, jamais de leçon des vues seules, prudence avec peu de vidéos ou des chiffres de
+  moins de 3 jours. Une leçon gardée par Alexis entre dans le tableau de la charte (« Ajouter à la charte »).
+
 ## 3. Grille d'audit (par ordre d'impact)
 1. **Les 3 premières secondes** (`accroche.md`) : la situation du spectateur en ≤ 12 mots, voix dès 0,0 s,
    image qui bouge, personnage au centre, rien d'autre à l'écran.
@@ -35,7 +49,7 @@ que 20 000 vues sans un mot.
    l'interface TikTok ni sous les sous-titres, nuit lisible (une source de lumière).
 6. **Le récit et l'explication** : la parole de Jésus a de l'air, sa carte, son geste montré ; l'idée est une seule, claire.
 7. **Le pont et la porte** : le verset répond à la blessure ; l'invitation est simple, concrète, sans pression.
-8. **Son** : voix devant, nappe douce ≥ 14 dB dessous, −14 LUFS, aucun bruitage agressif.
+8. **Son** : voix devant, aucun son fabriqué ; un vrai morceau éventuel ≥ 14 dB dessous ; −14 LUFS.
 9. **Beauté** : lumière, couleurs, décors cohérents et détaillés, rien qui flotte, aucune forme vague.
 
 ## 4. Rendre le verdict à Alexis
@@ -51,6 +65,6 @@ Pour chaque défaut :
 4. **L'écrire** dans la référence du domaine (`ecriture.md`, `bible.md`, `formats.md`, `accroche.md`,
    `moteur-film.md`, la charte).
 5. **Vérifier sur l'exemple** (`verifier_film.py` + `film.py --apercu` sur `assets/exemple-film/film.json` ; dans
-   le kit : `vf.py comparer videos/exemple-trop-loin`, chaque image changée doit être voulue) ; une ligne au
+   le kit : `vf.py comparer` (l'exemple de référence, dans `exemple/`), chaque image changée doit être voulue) ; une ligne au
    tableau des leçons de la charte.
 6. **Livrer** le `.skill` mis à jour (SKILL.md § 9).
